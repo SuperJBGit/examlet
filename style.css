@@ -2,3 +2,15 @@
 #sync-open{margin-left:auto;background:transparent;color:white;border-color:#737287}.new{margin-left:0}#import-status,#sync-status{color:#403357;font-weight:600}#import-status:empty{display:none}dialog{max-height:90dvh;overflow:auto;overscroll-behavior:contain}textarea{resize:vertical}input[type=file]{max-width:100%;overflow:hidden}button{touch-action:manipulation}.bar{gap:14px}
 @media(max-width:600px){.bar{height:60px;gap:8px}.brand{font-size:18px;gap:8px}.mark{width:16px;height:19px}.new,#sync-open{font-size:14px;padding:8px;min-height:44px}main{padding-top:18px}.hero{min-height:150px;padding:20px}.hero h1{font-size:34px}.art{transform:scale(.56) rotate(10deg);right:3%}.layout{margin:20px 0;gap:14px}.tools select,button,.choices button,.flip{min-height:44px}.session{margin:8px auto;padding:18px}.session h1{font-size:25px}.choices button{padding:13px}.actions>*{flex:1}.panel{padding:16px}.card{padding:12px}.card small{max-width:100%}dialog{width:calc(100% - 24px);padding:18px;margin:auto}dialog input,dialog textarea{font-size:16px}fieldset label{min-height:40px;display:flex;align-items:center;gap:7px;margin:4px 0}#pairs{height:18dvh;min-height:85px}#setup .primary,#setform .primary{width:100%}}@media(max-width:355px){.brand{font-size:16px}.brand .mark{display:none}.bar{padding:0 9px}.art{display:none}.hero .copy{max-width:100%}}
 .danger{background:#993846;color:white}.cards #delete-set{background:transparent;border-color:#cbbac1;color:#813642}
+.feedback.right{background:#e4f6e9;color:#155335;border-left:5px solid #248154}
+.feedback.wrong{background:#fff0ed;color:#7c2927;border-left:5px solid #be4844}
+.feedback strong span{display:inline-grid;place-items:center;background:currentColor;width:24px;height:24px;border-radius:50%;vertical-align:middle;font-size:0}
+.feedback strong span::after{color:white;font-size:16px;line-height:1}
+.feedback.right strong span::after{content:"✓"}
+.feedback.wrong strong span::after{content:"×"}
+.feedback p:last-child{margin-bottom:0}
+.feedback,.session h1{position:relative}
+.confetti{position:absolute;inset:-18px 0 -8px;pointer-events:none;overflow:hidden}
+.confetti i{position:absolute;top:0;width:6px;height:10px;border-radius:2px;opacity:0;animation:confetti-fall .9s ease-out both}
+@keyframes confetti-fall{0%{opacity:0;transform:translateY(-12px)}12%{opacity:1}78%{opacity:1}100%{opacity:0;transform:translate(var(--travel),100px) rotate(var(--spin))}}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}}

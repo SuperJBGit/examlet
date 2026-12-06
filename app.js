@@ -140,16 +140,39 @@ function next(){
  if(run.format==="Written"){box.innerHTML='<form><label>Your term<input autocomplete="off" required maxlength="500"></label><button class="primary">Submit answer</button></form>';box.firstChild.onsubmit=e=>{e.preventDefault();const v=box.querySelector("input").value;if(v.trim())grade(normalize(v)===normalize(c.term),v);};}
  if(run.format==="Flashcard"){box.innerHTML='<p class="muted">Recall the term before revealing it.</p><button class="flip">Reveal term</button>';box.querySelector("button").onclick=()=>{box.innerHTML='<h2>'+esc(c.term)+'</h2><p>Did you recall the term?</p><div class="actions"><button id="miss">Still learning</button><button class="primary" id="know">Got it</button></div>';$("#miss").onclick=()=>grade(false,"Still learning");$("#know").onclick=()=>grade(true,"Got it");};}
 }
+function feedbackHeading(ok){
+ return '<strong><span aria-hidden="true">'+(ok?'✓':'×')+'</span> '+(ok?'Correct':'Incorrect')+'</strong>';
+}
+function celebrate(target){
+ if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ const burst=document.createElement("span");
+ burst.className="confetti";
+ burst.setAttribute("aria-hidden","true");
+ const colors=["#138961","#8954c6","#edac23","#dc5189","#328daf"];
+ for(let i=0;i<24;i++){
+  const piece=document.createElement("i");
+  piece.style.setProperty("--travel",(Math.random()*180-90)+"px");
+  piece.style.setProperty("--spin",(Math.random()*540-270)+"deg");
+  piece.style.left=(8+Math.random()*84)+"%";
+  piece.style.animationDelay=Math.random()*120+"ms";
+  piece.style.background=colors[i%colors.length];
+  burst.append(piece);
+ }
+ target.append(burst);
+ setTimeout(()=>burst.remove(),1200);
+}
 function grade(ok,answer){
  if(run.graded)return;run.graded=true;const c=deck().cards[run.idx];recordAttempt(c);c.level=ok?(c.level>=2?3:2):1;
  if(run.mode==="Learn" && !ok && run.results.length<run.firstPass){run.order.push(run.idx);run.limit++;}
  run.results.push({idx:run.idx,format:run.format,ok,answer});save();scheduleSync();
  if(run.mode==="Test"){next();return;}
- $("#answer").innerHTML="";$("#response").innerHTML='<div class="feedback"><strong>'+(ok?'Correct':'Keep practicing')+'</strong><p>'+esc(c.term)+'</p></div><button class="primary" id="next">'+(run.results.length===run.limit?'View results':'Next question')+'</button>';$("#next").onclick=next;$("#next").focus();
+ $("#answer").innerHTML="";$("#response").innerHTML='<div class="feedback '+(ok?'right':'wrong')+'">'+feedbackHeading(ok)+'<p>'+(ok?'':'Correct answer: ')+esc(c.term)+'</p></div><button class="primary" id="next">'+(run.results.length===run.limit?'View results':'Next question')+'</button>';$("#next").onclick=next;$("#next").focus();
+ if(ok)celebrate($("#response .feedback"));
 }
 function finish(){
  const r=run,correct=r.results.filter(x=>x.ok).length;
- $("#app").innerHTML='<section class="session"><div class="eyebrow">'+r.mode+' results</div><h1>'+correct+' of '+r.results.length+' correct</h1><p class="muted">'+(r.results.length?'Your mastery has been updated. Missed cards receive more practice in future sessions.':'No questions answered.')+'</p>'+r.results.map(x=>{const c=deck().cards[x.idx];return '<div class="feedback"><strong>'+(x.ok?'Correct':'Needs practice')+' · '+esc(c.term)+'</strong><p>'+esc(c.def)+'</p><small>'+x.format+' · Your answer: '+esc(x.answer)+'</small></div>';}).join("")+'<button class="primary" id="back">Back to study set</button></section>';run=null;$("#back").onclick=home;window.scrollTo(0,0);
+ $("#app").innerHTML='<section class="session"><div class="eyebrow">'+r.mode+' results</div><h1>'+correct+' of '+r.results.length+' correct</h1><p class="muted">'+(r.results.length?'Your mastery has been updated. Missed cards receive more practice in future sessions.':'No questions answered.')+'</p>'+r.results.map(x=>{const c=deck().cards[x.idx];return '<div class="feedback '+(x.ok?'right':'wrong')+'">'+feedbackHeading(x.ok)+' · '+esc(c.term)+'<p>'+esc(c.def)+'</p><small>'+x.format+' · Your answer: '+esc(x.answer)+'</small></div>';}).join("")+'<button class="primary" id="back">Back to study set</button></section>';run=null;$("#back").onclick=home;window.scrollTo(0,0);
+ if(r.mode==="Test" && correct>0)celebrate($(".session h1"));
 }
 home();
 async function previewFile(){
