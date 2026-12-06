@@ -14,3 +14,4 @@
 .confetti i{position:absolute;top:0;width:6px;height:10px;border-radius:2px;opacity:0;animation:confetti-fall .9s ease-out both}
 @keyframes confetti-fall{0%{opacity:0;transform:translateY(-12px)}12%{opacity:1}78%{opacity:1}100%{opacity:0;transform:translate(var(--travel),100px) rotate(var(--spin))}}
 @media(prefers-reduced-motion:reduce){.confetti{display:none}}
+.question-type{display:flex;align-items:center;gap:10px;color:#565068;font-size:15px}.question-type select{font:inherit;color:#302942;background:#f7f5fd;border:1px solid #cfc7dd;border-radius:8px;padding:8px;min-height:44px}

@@ -75,7 +75,7 @@ function learnPool(){
 function updateScope(){
  const count=learnPool().length;
  $("#scope-summary").textContent=count
-  ? count+" "+(count===1?"card":"cards")+" in this round. Missed cards get one extra review."
+  ? count+" "+(count===1?"card":"cards")+" in this round. Start with multiple choice. Enable Written for a delayed recall check."
   : "No cards marked Needs practice. Turn off Only weak cards to study the full set.";
  $("#start-session").disabled=!count;
 }
@@ -103,10 +103,25 @@ function prioritize(pool){
  return pool.map(i=>({i,key:-Math.log(1-Math.random())/weights[cards[i].level]}))
   .sort((a,b)=>a.key-b.key).map(item=>item.i);
 }
-function learnFormat(card, enabled){
- if(card.level===1 && enabled.includes("Flashcard"))return "Flashcard";
- if(card.level>=2 && enabled.includes("Written"))return "Written";
- return "Multiple choice";
+const reviewGap=3;
+function nextLearnQuestion(){
+ const due=run.reviews[0];
+ if(due && (due.after<=run.results.length || run.firstIndex===run.order.length)){
+  return run.reviews.shift();
+ }
+ return {idx:run.order[run.firstIndex++],format:"Multiple choice",stage:"first"};
+}
+function scheduleLearnReview(ok){
+ let format,stage;
+ if(ok && run.format==="Multiple choice" && run.question.stage!=="recall" && run.formats.includes("Written")){
+  format="Written";stage="recall";
+ }else if(!ok && run.question.stage!=="retry" && !run.retried.has(run.idx)){
+  format=run.formats.includes("Flashcard")?"Flashcard":"Multiple choice";
+  stage="retry";
+  run.retried.add(run.idx);
+ }else{return;}
+ run.reviews.push({idx:run.idx,format,stage,after:run.results.length+1+reviewGap});
+ run.limit++;
 }
 $("#setup").onsubmit=e=>{
  e.preventDefault();
@@ -119,7 +134,7 @@ $("#setup").onsubmit=e=>{
  if(learn)try{localStorage.setItem("recall-learn-formats",JSON.stringify(selected));}catch{}
  const order=prioritize(pool);
  const limit=learn?order.length:Number($("#count").value);
- run={mode,formats:shuffle(selected),order,firstPass:limit,limit,results:[],graded:false};
+ run={mode,formats:shuffle(selected),order,firstIndex:0,reviews:[],retried:new Set(),limit,results:[],graded:false};
  $("#settings").close();next();
 };
 function choices(card){
@@ -130,9 +145,19 @@ function choices(card){
 }
 function next(){
  if(run.results.length>=run.limit){finish();return;}
- const n=run.results.length;run.idx=run.order[n];run.format=run.mode==="Learn"?learnFormat(deck().cards[run.idx],run.formats):run.formats[n%run.formats.length];run.graded=false;
+ const n=run.results.length;
+ run.question=run.mode==="Learn"?nextLearnQuestion():{idx:run.order[n],format:run.formats[n%run.formats.length]};
+ run.idx=run.question.idx;run.format=run.question.format;run.graded=false;
+ renderQuestion();
+}
+function renderQuestion(){
+ const n=run.results.length;
+ const formatControl=run.mode==="Learn"?
+  '<label class="question-type">Question type <select id="current-format">'+formats.map(f=>'<option'+(f===run.format?' selected':'')+'>'+f+'</option>').join("")+'</select></label>':
+  '<p class="muted">'+run.format+'</p>';
  const c=deck().cards[run.idx];
- $("#app").innerHTML='<section class="session"><div class="row"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span><button id="exit">Exit</button></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div><p class="muted">'+run.format+'</p><h1 tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
+ $("#app").innerHTML='<section class="session"><div class="row"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span><button id="exit">Exit</button></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div>'+formatControl+'<h1 tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
+ if(run.mode==="Learn")$("#current-format").onchange=e=>{run.format=e.target.value;renderQuestion();};
  $(".session h1").focus();
  $("#exit").onclick=()=>{if(confirm("End this session and view your results?"))finish();};
  const box=$("#answer");
@@ -163,7 +188,7 @@ function celebrate(target){
 }
 function grade(ok,answer){
  if(run.graded)return;run.graded=true;const c=deck().cards[run.idx];recordAttempt(c);c.level=ok?(c.level>=2?3:2):1;
- if(run.mode==="Learn" && !ok && run.results.length<run.firstPass){run.order.push(run.idx);run.limit++;}
+ if(run.mode==="Learn"){$("#current-format").disabled=true;scheduleLearnReview(ok);}
  run.results.push({idx:run.idx,format:run.format,ok,answer});save();scheduleSync();
  if(run.mode==="Test"){next();return;}
  $("#answer").innerHTML="";$("#response").innerHTML='<div class="feedback '+(ok?'right':'wrong')+'">'+feedbackHeading(ok)+'<p>'+(ok?'':'Correct answer: ')+esc(c.term)+'</p></div><button class="primary" id="next">'+(run.results.length===run.limit?'View results':'Next question')+'</button>';$("#next").onclick=next;$("#next").focus();
