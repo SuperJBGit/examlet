@@ -33,12 +33,13 @@ function home(){
 }
 document.querySelectorAll(".close").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 $("#new").onclick=()=>{if(run && !confirm("Leave this session? Completed answers are saved."))return; $("#editor").showModal();};
-$("#setform").onsubmit=e=>{
+$("#setform").onsubmit=async e=>{
  e.preventDefault();
+ if(!$("#pairs").value.trim() && $("#cardfile").files[0] && !await previewFile())return;
  const cards=$("#pairs").value.trim().split(/\r?\n/).map(line=>{const match=line.match(/^([^\t|]+)[\t|](.+)$/);return match && {term:match[1].trim(),def:match[2].trim(),level:0,attempts:0};});
  const title=$("#title").value.trim();
  if(!title || cards.length<2 || cards.some(c=>!c?.term || !c?.def) || ["term","def"].some(k=>new Set(cards.map(c=>normalize(c[k]))).size!==cards.length)){alert("Give the set a name and enter at least two cards. Each term and definition must be unique.");return;}
- const id=crypto.randomUUID(); db.sets.push({id,title,cards}); db.selected=id;save();$("#editor").close();e.target.reset();home();
+ const id=crypto.randomUUID(); db.sets.push({id,title,cards}); db.selected=id;save();scheduleSync();$("#import-status").textContent="";$("#editor").close();e.target.reset();home();
 };
 function configure(m){
  mode=m;$("#modetitle").textContent=m+" session";const limit=m==="Test"?deck().cards.length:100;
@@ -77,8 +78,8 @@ function next(){
  if(run.format==="Flashcard"){box.innerHTML='<p class="muted">Recall the term before revealing it.</p><button class="flip">Reveal term</button>';box.querySelector("button").onclick=()=>{box.innerHTML='<h2>'+esc(c.term)+'</h2><p>Did you recall the term?</p><div class="actions"><button id="miss">Still learning</button><button class="primary" id="know">Got it</button></div>';$("#miss").onclick=()=>grade(false,"Still learning");$("#know").onclick=()=>grade(true,"Got it");};}
 }
 function grade(ok,answer){
- if(run.graded)return;run.graded=true;const c=deck().cards[run.idx];c.attempts++;c.level=ok?(c.level>=2?3:2):1;
- run.results.push({idx:run.idx,format:run.format,ok,answer});save();
+ if(run.graded)return;run.graded=true;const c=deck().cards[run.idx];recordAttempt(c);c.level=ok?(c.level>=2?3:2):1;
+ run.results.push({idx:run.idx,format:run.format,ok,answer});save();scheduleSync();
  if(run.mode==="Test"){next();return;}
  $("#answer").innerHTML="";$("#response").innerHTML='<div class="feedback"><strong>'+(ok?'Correct':'Keep practicing')+'</strong><p>'+esc(c.term)+'</p></div><button class="primary" id="next">'+(run.results.length===run.limit?'View results':'Next question')+'</button>';$("#next").onclick=next;$("#next").focus();
 }
@@ -87,12 +88,20 @@ function finish(){
  $("#app").innerHTML='<section class="session"><div class="eyebrow">'+r.mode+' results</div><h1>'+correct+' of '+r.results.length+' correct</h1><p class="muted">'+(r.results.length?'Your mastery has been updated. Missed cards receive more practice in future sessions.':'No questions answered.')+'</p>'+r.results.map(x=>{const c=deck().cards[x.idx];return '<div class="feedback"><strong>'+(x.ok?'Correct':'Needs practice')+' · '+esc(c.term)+'</strong><p>'+esc(c.def)+'</p><small>'+x.format+' · Your answer: '+esc(x.answer)+'</small></div>';}).join("")+'<button class="primary" id="back">Back to study set</button></section>';run=null;$("#back").onclick=home;window.scrollTo(0,0);
 }
 home();
-$("#cardfile").onchange=async event=>{
- const file=event.target.files[0];
- if(!file)return;
+async function previewFile(){
+ const file=$("#cardfile").files[0];
+ if(!file)return false;
+ const message=$("#import-status");
  try{
-  const content=await file.text();
-  $("#pairs").value=content.replace(/^\uFEFF/,"");
+  const bytes=await file.arrayBuffer();
+  if($("#cardfile").files[0]!==file)return false;
+  const prefix=new Uint8Array(bytes,0,Math.min(2,bytes.byteLength));
+  const encoding=prefix[0]===255 && prefix[1]===254?"utf-16le":prefix[0]===254 && prefix[1]===255?"utf-16be":"utf-8";
+  const content=new TextDecoder(encoding).decode(bytes).trim();
+  $("#pairs").value=content;
   if(!$("#title").value.trim())$("#title").value=file.name.replace(/\.[^.]*$/,"").replace(/[_-]+/g," ").slice(0,80);
- }catch{alert("Could not read this file. You can paste the cards below.");}
-};
+  message.textContent=content?content.split(/\r?\n/).length+" rows loaded. Review the cards and save your set.":"This file is empty.";
+  return Boolean(content);
+ }catch{message.textContent="The file could not be read. Choose it again or paste your cards.";return false;}
+}
+$("#cardfile").onchange=previewFile;
