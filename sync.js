@@ -29,8 +29,8 @@ function mergeSets(local, incoming) {
  }
  return [...sets.values()].sort((a,b)=>a.id.localeCompare(b.id));
 }
-function encodeSets(sets){
- const bytes=new TextEncoder().encode(JSON.stringify({version:1,sets}));
+function encodeSets(sets,deletedIds){
+ const bytes=new TextEncoder().encode(JSON.stringify({version:deletedIds.length?2:1,sets,deletedIds}));
  return btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(""));
 }
 function syncMessage(text){$("#sync-status").textContent=text;}
@@ -56,19 +56,25 @@ async function syncNow(){
    const file=read.ok?await read.json():null;
    const raw=file ? new TextDecoder().decode(Uint8Array.from(atob(file.content),c=>c.charCodeAt(0))) : null;
    const data=raw?JSON.parse(raw):{version:1,sets:[]};
-   if(data.version!==1 || !Array.isArray(data.sets))throw Error("Unsupported study-data file.");
+   if(![1,2].includes(data.version) || !Array.isArray(data.sets) || (data.version===2 && (!Array.isArray(data.deletedIds) || data.deletedIds.some(id=>typeof id!=="string"))))throw Error("Unsupported study-data file.");
    if(connection!==current)return;
-   const merged=mergeSets(db.sets,data.sets);
-   if(JSON.stringify(data.sets)!==JSON.stringify(merged)){
-    const write=await request(fileUrl,{method:"PUT",body:JSON.stringify({message:"Sync Recall Studio study progress",content:encodeSets(merged),...(file?{sha:file.sha}:{})})});
+   const deletedIds=[...new Set([...(db.deletedIds||[]),...(data.deletedIds||[])])].sort();
+   const merged=mergeSets(db.sets,data.sets).filter(set=>!deletedIds.includes(set.id));
+   if(JSON.stringify(data.sets)!==JSON.stringify(merged) || JSON.stringify(data.deletedIds||[])!==JSON.stringify(deletedIds)){
+    const write=await request(fileUrl,{method:"PUT",body:JSON.stringify({message:"Sync Recall Studio study progress",content:encodeSets(merged,deletedIds),...(file?{sha:file.sha}:{})})});
     if(write.status===409 || (!file && write.status===422))continue;
     if(!write.ok)throw Error("Sync could not save. Check the token’s Contents write permission and repository rules.");
    }
    if(connection!==current)return;
-   const updated=mergeSets(db.sets,merged);
-   if(JSON.stringify(updated)!==JSON.stringify(db.sets)){
-    db.sets=updated;save();
-    if(!run && $("#picker"))home();
+   const latestDeleted=[...new Set([...(db.deletedIds||[]),...deletedIds])].sort();
+   const updated=mergeSets(db.sets,merged).filter(set=>!latestDeleted.includes(set.id));
+   if(JSON.stringify(updated)!==JSON.stringify(db.sets) || JSON.stringify(latestDeleted)!==JSON.stringify(db.deletedIds||[])){
+    const lostSelection=!updated.some(set=>set.id===db.selected);
+    db.deletedIds=latestDeleted;db.sets=updated;
+    if(lostSelection)db.selected=updated[0]?.id??null;
+    save();
+    if(lostSelection){$("#settings").close();home();}
+    else if(!run && ($("#picker") || $("#empty-library")))home();
    }
    completed=true;
   }

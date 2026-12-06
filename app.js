@@ -26,10 +26,32 @@ const deck=()=>db.sets.find(s=>s.id===db.selected) || db.sets[0];
 const shuffle = a => { const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b; };
 function home(){
  run=null;
- const d=deck(), counts=labels.map((_,i)=>d.cards.filter(c=>c.level===i).length);
- $("#app").innerHTML='<div class="tools"><span class="eyebrow">My study sets</span><select aria-label="Select study set" id="picker">'+db.sets.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===d.id?'selected':'')+'>'+esc(s.title)+'</option>').join("")+'</select></div><section class="hero"><div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><div class="meter"><i style="width:'+(100*counts[3]/d.cards.length)+'%"></i></div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><h2>Cards in this set</h2>'+d.cards.map(c=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><small>'+labels[c.level]+'</small></div>').join("")+'</section>';
+ const d=deck();
+ if(!d){
+  $("#app").innerHTML='<section class="session" id="empty-library"><h1>No study sets</h1><p>Create a set to start studying.</p><button class="primary" id="empty-create">Create set</button></section>';
+  $("#empty-create").onclick=()=>$("#new").click();
+  return;
+ }
+ const counts=labels.map((_,i)=>d.cards.filter(c=>c.level===i).length);
+ $("#app").innerHTML='<div class="tools"><span class="eyebrow">My study sets</span><select aria-label="Select study set" id="picker">'+db.sets.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===d.id?'selected':'')+'>'+esc(s.title)+'</option>').join("")+'</select></div><section class="hero"><div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><div class="meter"><i style="width:'+(100*counts[3]/d.cards.length)+'%"></i></div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div>'+d.cards.map(c=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><small>'+labels[c.level]+'</small></div>').join("")+'</section>';
+ $("#delete-set").onclick=()=>confirmDeletion(d.id);
  $("#picker").onchange=e=>{db.selected=e.target.value;save();home();};
  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>configure(b.dataset.mode));
+}
+function confirmDeletion(id){
+ const set=db.sets.find(item=>item.id===id);
+ if(!set){home();return;}
+ const attempts=set.cards.reduce((sum,card)=>sum+(card.attempts||0),0);
+ $("#app").innerHTML='<section class="session" id="delete-page"><h1>Are you sure?</h1><p>Delete <strong>'+esc(set.title)+'</strong> and its study progress?</p><p>'+set.cards.length+' cards · '+attempts+' recorded answers</p><p>Sync will also remove this set from your connected devices. This cannot be undone in Recall Studio.</p><div class="actions"><button id="keep-set">Keep set</button><button class="danger" id="confirm-delete">Delete set</button></div></section>';
+ $("#keep-set").onclick=home;
+ $("#keep-set").focus();
+ $("#confirm-delete").onclick=()=>{
+  db.deletedIds=[...new Set([...(db.deletedIds||[]),id])];
+  db.sets=db.sets.filter(item=>item.id!==id);
+  if(db.selected===id)db.selected=db.sets[0]?.id??null;
+  save();scheduleSync();home();
+ };
+ window.scrollTo(0,0);
 }
 document.querySelectorAll(".close").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 $("#new").onclick=()=>{if(run && !confirm("Leave this session? Completed answers are saved."))return; $("#editor").showModal();};
