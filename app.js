@@ -27,7 +27,7 @@ const shuffle = a => { const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=
 function home(){
  run=null;
  const d=deck(), counts=labels.map((_,i)=>d.cards.filter(c=>c.level===i).length);
- $("#app").innerHTML='<div class="tools"><span class="eyebrow">My study sets</span><select aria-label="Select study set" id="picker">'+db.sets.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===d.id?'selected':'')+'>'+esc(s.title)+'</option>').join("")+'</select></div><section class="hero"><div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Practice weaker cards with instant feedback.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><div class="meter"><i style="width:'+(100*counts[3]/d.cards.length)+'%"></i></div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><h2>Cards in this set</h2>'+d.cards.map(c=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><small>'+labels[c.level]+'</small></div>').join("")+'</section>';
+ $("#app").innerHTML='<div class="tools"><span class="eyebrow">My study sets</span><select aria-label="Select study set" id="picker">'+db.sets.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===d.id?'selected':'')+'>'+esc(s.title)+'</option>').join("")+'</select></div><section class="hero"><div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><div class="meter"><i style="width:'+(100*counts[3]/d.cards.length)+'%"></i></div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><h2>Cards in this set</h2>'+d.cards.map(c=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><small>'+labels[c.level]+'</small></div>').join("")+'</section>';
  $("#picker").onchange=e=>{db.selected=e.target.value;save();home();};
  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>configure(b.dataset.mode));
 }
@@ -41,24 +41,65 @@ $("#setform").onsubmit=async e=>{
  if(!title || cards.length<2 || cards.some(c=>!c?.term || !c?.def) || ["term","def"].some(k=>new Set(cards.map(c=>normalize(c[k]))).size!==cards.length)){alert("Give the set a name and enter at least two cards. Each term and definition must be unique.");return;}
  const id=crypto.randomUUID(); db.sets.push({id,title,cards}); db.selected=id;save();scheduleSync();$("#import-status").textContent="";$("#editor").close();e.target.reset();home();
 };
+const formatInputs = [...document.querySelectorAll("#format-list input")];
+const preferences = { Learn: [...formats], Test: [...formats] };
+try {
+ const stored = JSON.parse(localStorage.getItem("recall-learn-formats"));
+ if(Array.isArray(stored)) preferences.Learn = formats.filter(f=>f==="Multiple choice" || stored.includes(f));
+} catch {}
+function learnPool(){
+ return deck().cards.flatMap((card,i)=>!$("#weak-only").checked || card.level===1 ? [i] : []);
+}
+function updateScope(){
+ const count=learnPool().length;
+ $("#scope-summary").textContent=count
+  ? count+" "+(count===1?"card":"cards")+" in this round. Missed cards get one extra review."
+  : "No cards marked Needs practice. Turn off Only weak cards to study the full set.";
+ $("#start-session").disabled=!count;
+}
+$("#weak-only").onchange=updateScope;
 function configure(m){
- mode=m;$("#modetitle").textContent=m+" session";const limit=m==="Test"?deck().cards.length:100;
- $("#count").max=limit;$("#count").value=Math.min(10,limit);$("#settings").showModal();
+ mode=m;
+ const learn=m==="Learn";
+ $("#modetitle").textContent=m+" session";
+ $("#learn-scope").hidden=!learn;
+ $("#count-label").style.display=learn?"none":"";
+ $("#count").disabled=learn;
+ $("#count").max=deck().cards.length;
+ $("#count").value=Math.min(10,deck().cards.length);
+ $("#weak-only").checked=false;
+ for(const input of formatInputs){
+  input.checked=preferences[m].includes(input.value);
+  input.disabled=learn && input.value==="Multiple choice";
+ }
+ $("#start-session").disabled=false;
+ if(learn)updateScope();
+ $("#settings").showModal();
+}
+function prioritize(pool){
+ const weights=[3,8,2,0.45], cards=deck().cards;
+ return pool.map(i=>({i,key:-Math.log(1-Math.random())/weights[cards[i].level]}))
+  .sort((a,b)=>a.key-b.key).map(item=>item.i);
+}
+function learnFormat(card, enabled){
+ if(card.level===1 && enabled.includes("Flashcard"))return "Flashcard";
+ if(card.level>=2 && enabled.includes("Written"))return "Written";
+ return "Multiple choice";
 }
 $("#setup").onsubmit=e=>{
- e.preventDefault();const selected=[...e.target.querySelectorAll(":checked")].map(c=>c.value);
+ e.preventDefault();
+ const selected=formatInputs.filter(input=>input.checked).map(input=>input.value);
  if(!selected.length){alert("Choose at least one question format.");return;}
- run={mode,formats:shuffle(selected),limit:Number($("#count").value),results:[],graded:false};$("#settings").close();next();
+ const learn=mode==="Learn";
+ const pool=learn?learnPool():deck().cards.map((_,i)=>i);
+ if(!pool.length){updateScope();return;}
+ preferences[mode]=selected;
+ if(learn)try{localStorage.setItem("recall-learn-formats",JSON.stringify(selected));}catch{}
+ const order=prioritize(pool);
+ const limit=learn?order.length:Number($("#count").value);
+ run={mode,formats:shuffle(selected),order,firstPass:limit,limit,results:[],graded:false};
+ $("#settings").close();next();
 };
-function chooseCard(){
- const cards=deck().cards, used=run.results.map(r=>r.idx);
- let pool=cards.map((_,i)=>i);
- if(run.mode==="Test") pool=pool.filter(i=>!used.includes(i));
- else{const fresh=pool.filter(i=>!used.slice(-Math.min(2,cards.length-1)).includes(i));if(fresh.length)pool=fresh;}
- const weights=[3,8,2,0.45];
- const ranked=pool.map(i=>({i,key:-Math.log(1-Math.random())/weights[cards[i].level]})).sort((a,b)=>a.key-b.key);
- return ranked[0].i;
-}
 function choices(card){
  const words=s=>new Set(normalize(s).split(/\W+/).filter(w=>w.length>3 && !["that","with","design"].includes(w)));
  const a=words(card.def+" "+card.term);
@@ -67,7 +108,7 @@ function choices(card){
 }
 function next(){
  if(run.results.length>=run.limit){finish();return;}
- const n=run.results.length;run.idx=chooseCard();run.format=run.formats[n%run.formats.length];run.graded=false;
+ const n=run.results.length;run.idx=run.order[n];run.format=run.mode==="Learn"?learnFormat(deck().cards[run.idx],run.formats):run.formats[n%run.formats.length];run.graded=false;
  const c=deck().cards[run.idx];
  $("#app").innerHTML='<section class="session"><div class="row"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span><button id="exit">Exit</button></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div><p class="muted">'+run.format+'</p><h1 tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
  $(".session h1").focus();
@@ -79,6 +120,7 @@ function next(){
 }
 function grade(ok,answer){
  if(run.graded)return;run.graded=true;const c=deck().cards[run.idx];recordAttempt(c);c.level=ok?(c.level>=2?3:2):1;
+ if(run.mode==="Learn" && !ok && run.results.length<run.firstPass){run.order.push(run.idx);run.limit++;}
  run.results.push({idx:run.idx,format:run.format,ok,answer});save();scheduleSync();
  if(run.mode==="Test"){next();return;}
  $("#answer").innerHTML="";$("#response").innerHTML='<div class="feedback"><strong>'+(ok?'Correct':'Keep practicing')+'</strong><p>'+esc(c.term)+'</p></div><button class="primary" id="next">'+(run.results.length===run.limit?'View results':'Next question')+'</button>';$("#next").onclick=next;$("#next").focus();
