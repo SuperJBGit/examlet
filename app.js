@@ -87,3 +87,12 @@ function finish(){
  $("#app").innerHTML='<section class="session"><div class="eyebrow">'+r.mode+' results</div><h1>'+correct+' of '+r.results.length+' correct</h1><p class="muted">'+(r.results.length?'Your mastery has been updated. Missed cards receive more practice in future sessions.':'No questions answered.')+'</p>'+r.results.map(x=>{const c=deck().cards[x.idx];return '<div class="feedback"><strong>'+(x.ok?'Correct':'Needs practice')+' · '+esc(c.term)+'</strong><p>'+esc(c.def)+'</p><small>'+x.format+' · Your answer: '+esc(x.answer)+'</small></div>';}).join("")+'<button class="primary" id="back">Back to study set</button></section>';run=null;$("#back").onclick=home;window.scrollTo(0,0);
 }
 home();
+$("#cardfile").onchange=async event=>{
+ const file=event.target.files[0];
+ if(!file)return;
+ try{
+  const content=await file.text();
+  $("#pairs").value=content.replace(/^\uFEFF/,"");
+  if(!$("#title").value.trim())$("#title").value=file.name.replace(/\.[^.]*$/,"").replace(/[_-]+/g," ").slice(0,80);
+ }catch{alert("Could not read this file. You can paste the cards below.");}
+};
