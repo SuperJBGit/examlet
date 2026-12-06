@@ -1,0 +1,89 @@
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const normalize = s => s.normalize("NFKC").toLowerCase().trim().replace(/[.,!?]+$/,"").replace(/\s+/g," ");
+const starter = [
+ ["Stakeholder","A person or group affected by a design decision.","framing"],
+ ["Requirement","A statement of what a design must accomplish.","framing"],
+ ["Constraint","A limit that a design must satisfy to be acceptable.","framing"],
+ ["Objective","A desired attribute used to compare acceptable designs.","framing"],
+ ["Divergence","The process of generating a wide range of possible solutions.","ideation"],
+ ["Convergence","The process of narrowing a range of solutions using evidence and criteria.","ideation"],
+ ["Morphological chart","A table that combines alternative means of achieving individual functions.","ideation"],
+ ["Decision matrix","A table that compares candidate designs against a set of criteria.","ideation"],
+ ["Prototype","A model built to explore or evaluate aspects of a design.","evaluation"],
+ ["Verification","Checking whether a design meets its specified requirements.","evaluation"],
+ ["Validation","Checking whether a design meets stakeholder needs in its intended context.","evaluation"],
+ ["Benchmark","A reference used to compare the performance of a design.","evaluation"]
+];
+const initial = {selected:"engineering",sets:[{id:"engineering",title:"Engineering design",cards:starter.map(([term,def,group])=>({term,def,group,level:0,attempts:0}))}]};
+let db;
+try { db=JSON.parse(localStorage.getItem("recall-studio-v1")) || initial; } catch { db=initial; }
+const labels=["Unseen","Needs practice","Learning","Mastered"];
+const formats=["Multiple choice","Written","Flashcard"];
+let mode, run;
+const save=()=>{try{localStorage.setItem("recall-studio-v1",JSON.stringify(db));}catch{$("#notice").textContent="Browser storage is unavailable. Progress will last for this visit."; }};
+const deck=()=>db.sets.find(s=>s.id===db.selected) || db.sets[0];
+const shuffle = a => { const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b; };
+function home(){
+ run=null;
+ const d=deck(), counts=labels.map((_,i)=>d.cards.filter(c=>c.level===i).length);
+ $("#app").innerHTML='<div class="tools"><span class="eyebrow">My study sets</span><select aria-label="Select study set" id="picker">'+db.sets.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===d.id?'selected':'')+'>'+esc(s.title)+'</option>').join("")+'</select></div><section class="hero"><div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Practice weaker cards with instant feedback.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><div class="meter"><i style="width:'+(100*counts[3]/d.cards.length)+'%"></i></div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><h2>Cards in this set</h2>'+d.cards.map(c=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><small>'+labels[c.level]+'</small></div>').join("")+'</section>';
+ $("#picker").onchange=e=>{db.selected=e.target.value;save();home();};
+ document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>configure(b.dataset.mode));
+}
+document.querySelectorAll(".close").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+$("#new").onclick=()=>{if(run && !confirm("Leave this session? Completed answers are saved."))return; $("#editor").showModal();};
+$("#setform").onsubmit=e=>{
+ e.preventDefault();
+ const cards=$("#pairs").value.trim().split(/\r?\n/).map(line=>{const match=line.match(/^([^\t|]+)[\t|](.+)$/);return match && {term:match[1].trim(),def:match[2].trim(),level:0,attempts:0};});
+ const title=$("#title").value.trim();
+ if(!title || cards.length<2 || cards.some(c=>!c?.term || !c?.def) || ["term","def"].some(k=>new Set(cards.map(c=>normalize(c[k]))).size!==cards.length)){alert("Give the set a name and enter at least two cards. Each term and definition must be unique.");return;}
+ const id=crypto.randomUUID(); db.sets.push({id,title,cards}); db.selected=id;save();$("#editor").close();e.target.reset();home();
+};
+function configure(m){
+ mode=m;$("#modetitle").textContent=m+" session";const limit=m==="Test"?deck().cards.length:100;
+ $("#count").max=limit;$("#count").value=Math.min(10,limit);$("#settings").showModal();
+}
+$("#setup").onsubmit=e=>{
+ e.preventDefault();const selected=[...e.target.querySelectorAll(":checked")].map(c=>c.value);
+ if(!selected.length){alert("Choose at least one question format.");return;}
+ run={mode,formats:shuffle(selected),limit:Number($("#count").value),results:[],graded:false};$("#settings").close();next();
+};
+function chooseCard(){
+ const cards=deck().cards, used=run.results.map(r=>r.idx);
+ let pool=cards.map((_,i)=>i);
+ if(run.mode==="Test") pool=pool.filter(i=>!used.includes(i));
+ else{const fresh=pool.filter(i=>!used.slice(-Math.min(2,cards.length-1)).includes(i));if(fresh.length)pool=fresh;}
+ const weights=[3,8,2,0.45];
+ const ranked=pool.map(i=>({i,key:-Math.log(1-Math.random())/weights[cards[i].level]})).sort((a,b)=>a.key-b.key);
+ return ranked[0].i;
+}
+function choices(card){
+ const words=s=>new Set(normalize(s).split(/\W+/).filter(w=>w.length>3 && !["that","with","design"].includes(w)));
+ const a=words(card.def+" "+card.term);
+ const ranked=deck().cards.filter(c=>c!==card).map(c=>({term:c.term,score:(card.group && c.group===card.group?3:0)+[...words(c.def+" "+c.term)].filter(w=>a.has(w)).length+Math.random()})).sort((a,b)=>b.score-a.score);
+ return shuffle([card.term,...ranked.slice(0,3).map(c=>c.term)]);
+}
+function next(){
+ if(run.results.length>=run.limit){finish();return;}
+ const n=run.results.length;run.idx=chooseCard();run.format=run.formats[n%run.formats.length];run.graded=false;
+ const c=deck().cards[run.idx];
+ $("#app").innerHTML='<section class="session"><div class="row"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span><button id="exit">Exit</button></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div><p class="muted">'+run.format+'</p><h1 tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
+ $(".session h1").focus();
+ $("#exit").onclick=()=>{if(confirm("End this session and view your results?"))finish();};
+ const box=$("#answer");
+ if(run.format==="Multiple choice"){box.className="choices";choices(c).forEach(t=>{let b=document.createElement("button");b.textContent=t;b.onclick=()=>grade(normalize(t)===normalize(c.term),t);box.append(b);});}
+ if(run.format==="Written"){box.innerHTML='<form><label>Your term<input autocomplete="off" required maxlength="500"></label><button class="primary">Submit answer</button></form>';box.firstChild.onsubmit=e=>{e.preventDefault();const v=box.querySelector("input").value;if(v.trim())grade(normalize(v)===normalize(c.term),v);};}
+ if(run.format==="Flashcard"){box.innerHTML='<p class="muted">Recall the term before revealing it.</p><button class="flip">Reveal term</button>';box.querySelector("button").onclick=()=>{box.innerHTML='<h2>'+esc(c.term)+'</h2><p>Did you recall the term?</p><div class="actions"><button id="miss">Still learning</button><button class="primary" id="know">Got it</button></div>';$("#miss").onclick=()=>grade(false,"Still learning");$("#know").onclick=()=>grade(true,"Got it");};}
+}
+function grade(ok,answer){
+ if(run.graded)return;run.graded=true;const c=deck().cards[run.idx];c.attempts++;c.level=ok?(c.level>=2?3:2):1;
+ run.results.push({idx:run.idx,format:run.format,ok,answer});save();
+ if(run.mode==="Test"){next();return;}
+ $("#answer").innerHTML="";$("#response").innerHTML='<div class="feedback"><strong>'+(ok?'Correct':'Keep practicing')+'</strong><p>'+esc(c.term)+'</p></div><button class="primary" id="next">'+(run.results.length===run.limit?'View results':'Next question')+'</button>';$("#next").onclick=next;$("#next").focus();
+}
+function finish(){
+ const r=run,correct=r.results.filter(x=>x.ok).length;
+ $("#app").innerHTML='<section class="session"><div class="eyebrow">'+r.mode+' results</div><h1>'+correct+' of '+r.results.length+' correct</h1><p class="muted">'+(r.results.length?'Your mastery has been updated. Missed cards receive more practice in future sessions.':'No questions answered.')+'</p>'+r.results.map(x=>{const c=deck().cards[x.idx];return '<div class="feedback"><strong>'+(x.ok?'Correct':'Needs practice')+' · '+esc(c.term)+'</strong><p>'+esc(c.def)+'</p><small>'+x.format+' · Your answer: '+esc(x.answer)+'</small></div>';}).join("")+'<button class="primary" id="back">Back to study set</button></section>';run=null;$("#back").onclick=home;window.scrollTo(0,0);
+}
+home();
