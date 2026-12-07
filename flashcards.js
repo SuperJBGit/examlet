@@ -10,8 +10,8 @@ function mountFlashcards(set) {
  panel.innerHTML = '<div class="row"><h2>Flashcards</h2><span id="flash-position"></span></div>'+
   '<button type="button" class="flip-card" id="flip-card"><small id="flash-side"></small><span id="flash-text"></span><span class="flip-hint">Flip card ↻</span></button>'+
   '<div class="flash-controls"><div><button id="flash-prev" aria-label="Previous flashcard">←</button><button id="flash-next" aria-label="Next flashcard">→</button></div>'+
-  '<div id="flash-ratings"><button id="flash-miss"><span aria-hidden="true">×</span> Still learning</button><button id="flash-know"><span aria-hidden="true">✓</span> Got it</button></div></div>'+
-  '<small id="flash-status" role="status"></small>';
+  '<div id="flash-ratings"><button id="flash-miss">'+resultIcon(false)+' Still learning</button><button id="flash-know">'+resultIcon()+' Got it</button></div></div>'+
+  '<div class="deck-footer"><small id="flash-status" role="status"></small><label class="flash-setting"><input type="checkbox" id="flash-credit"> Count ratings toward Learn</label></div>';
  const credit = $("#flash-credit");
  credit.checked = countFlashcards;
  credit.onchange = () => {
@@ -36,6 +36,25 @@ function mountFlashcards(set) {
   draw();
   $("#flip-card").focus({preventScroll:true});
  }
+ function showReviewLinks() {
+  const level = [1,0,2,3].find(level => set.cards.some(card => card.level === level));
+  $("#review-title").textContent = ["Unseen cards","Needs practice","Continue learning","Review mastered cards"][level];
+  const links = $("#review-links");
+  links.replaceChildren();
+  for (const [index,card] of set.cards.entries()) {
+   if (card.level !== level) continue;
+   const button = document.createElement("button");
+   button.type = "button";
+   button.textContent = card.term;
+   button.onclick = () => {
+    move(index);
+    $("#flip-card").scrollIntoView({block:"nearest"});
+   };
+   links.append(button);
+   if (links.childElementCount === 4) break;
+  }
+ }
+ showReviewLinks();
  function rate(known) {
   const card = set.cards[state.index];
   state.ratings.set(card.term, known);
@@ -49,6 +68,7 @@ function mountFlashcards(set) {
    const badge = document.querySelectorAll(".card-meta small")[state.index];
    badge.textContent = labels[card.level];
    badge.dataset.level = card.level;
+   showReviewLinks();
   }
   if(state.index < set.cards.length-1) move(state.index+1);
   else {draw(); $("#flip-card").focus({preventScroll:true});}

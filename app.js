@@ -30,6 +30,10 @@ let mode, run;
 const save=()=>{try{localStorage.setItem("recall-studio-v1",JSON.stringify(db));}catch{$("#notice").textContent="Browser storage is unavailable. Progress will last for this visit."; }};
 const deck=()=>db.sets.find(s=>s.id===db.selected) || db.sets[0];
 const shuffle = a => { const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b; };
+function resultIcon(ok=true){
+ const path=ok?"m4 10 4 4 8-8":"m5 5 10 10m0-10L5 15";
+ return '<svg class="result-icon" aria-hidden="true" viewBox="0 0 20 20"><path d="'+path+'"/></svg>';
+}
 function markIcon(kind,active){
  if(kind==="set")return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z" fill="'+(active?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
  return active?"★":"☆";
@@ -56,7 +60,7 @@ function openSet(id){
 }
 function sortedSets(){return [...db.sets].sort((a,b)=>Number(!!b.starred)-Number(!!a.starred));}
 function setOptions(current){
- return sortedSets().map(set=>'<a href="'+setPath(set.id)+'" class="picker-item" data-open="'+esc(set.id)+'" '+(set.id===current.id?'aria-current="true"':'')+'><span class="mini-cover" aria-hidden="true">▤</span><span><strong>'+esc(set.title)+'</strong><small>'+set.cards.length+' cards'+(set.starred?' · Bookmarked':'')+'</small></span>'+(set.id===current.id?'<b aria-hidden="true">✓</b>':'')+'</a>').join("");
+ return sortedSets().map(set=>'<a href="'+setPath(set.id)+'" class="picker-item" data-open="'+esc(set.id)+'" '+(set.id===current.id?'aria-current="true"':'')+'><span class="mini-cover" aria-hidden="true">▤</span><span><strong>'+esc(set.title)+'</strong><small>'+set.cards.length+' cards'+(set.starred?' · Bookmarked':'')+'</small></span>'+(set.id===current.id?'<b>'+resultIcon()+'</b>':'')+'</a>').join("");
 }
 function bindSetLinks(container){
  container.onclick=e=>{
@@ -122,6 +126,16 @@ function masterySummary(d){
  const counts=labels.map((_,i)=>d.cards.filter(c=>c.level===i).length);
  return '<h2>Your mastery</h2><p class="mastery-total"><strong>'+counts[3]+'</strong> of '+d.cards.length+' cards mastered</p><div class="meter mastery-bar" aria-hidden="true">'+counts.map((count,i)=>count?'<span class="s'+i+'" style="flex:'+count+'"></span>':'').reverse().join("")+'</div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("");
 }
+function studyModeButtons(){
+ const modes=[
+  ["Learn","Practice cards that need more work.",'<path d="m3 8 9-4 9 4-9 4zM3 12l9 4 9-4M3 16l9 4 9-4"/>'],
+  ["Test","Take a quiz and review your score.",'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="m8 11 2 2 5-5m-7 9h7"/>']
+ ];
+ return modes.map(([name,description,icon])=>
+  '<button type="button" class="mode" data-mode="'+name+'"><span class="mode-heading"><span class="mode-icon"><svg aria-hidden="true" viewBox="0 0 24 24">'+icon+'</svg></span>'+
+  '<strong>'+name+'</strong><svg class="mode-arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span>'+
+  '<span class="mode-description">'+description+'</span></button>').join("");
+}
 function home(){
  run=null;
  const d=deck();
@@ -131,7 +145,7 @@ function home(){
   return;
  }
 
- $("#app").innerHTML='<nav class="set-nav" aria-label="Study set navigation"><a href="./" data-library>Library</a><span aria-hidden="true">/</span><span>Study set</span><details id="picker"><summary>Switch set <svg class="picker-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="picker-panel"><div class="picker-title">Your library</div><div id="picker-items">'+setOptions(d)+'</div></div></details></nav><section class="hero">'+starControl("set",0,d)+'<div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p id="set-mastery">'+setMasteryText(d)+'</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><div class="study-column"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><section class="set-flashcards" id="set-flashcards" aria-label="Flashcards"></section></div><aside class="study-sidebar"><section class="panel">'+masterySummary(d)+'</section><section class="panel flash-options"><h2>Flashcard settings</h2><label class="flash-setting"><input type="checkbox" id="flash-credit"> Count ratings toward Learn</label></section></aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small data-level="'+c.level+'">'+labels[c.level]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
+ $("#app").innerHTML='<nav class="set-nav" aria-label="Study set navigation"><a href="./" data-library>Library</a><span aria-hidden="true">/</span><span>Study set</span><details id="picker"><summary>Switch set <svg class="picker-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="picker-panel"><div class="picker-title">Your library</div><div id="picker-items">'+setOptions(d)+'</div></div></details></nav><section class="hero">'+starControl("set",0,d)+'<div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p id="set-mastery">'+setMasteryText(d)+'</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><div class="study-column"><section><h2>Study modes</h2><div class="modes">'+studyModeButtons()+'</div></section><section class="set-flashcards" id="set-flashcards" aria-label="Flashcards"></section></div><aside class="study-sidebar"><section class="panel">'+masterySummary(d)+'</section><section class="panel review-panel"><h2 id="review-title"></h2><div id="review-links"></div></section></aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small data-level="'+c.level+'">'+labels[c.level]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
  bindStars();
  mountFlashcards(d);
  const firstVisit=d.id===publicSet.id && !db.sets.some(s=>s.id!==publicSet.id && s.id!=="engineering") && !d.cards.some(card=>card.attempts);
@@ -346,7 +360,7 @@ function handleStudyKey(event){
 }
 document.addEventListener("keydown",handleStudyKey);
 function feedbackHeading(ok){
- return '<strong><span aria-hidden="true">'+(ok?'✓':'×')+'</span> '+(ok?'Correct':'Incorrect')+'</strong>';
+ return '<strong><span aria-hidden="true">'+resultIcon(ok)+'</span> '+(ok?'Correct':'Incorrect')+'</strong>';
 }
 function celebrate(target){
  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
@@ -419,7 +433,7 @@ function showLearnFeedback(result){
   (ok && format==="Written"?(result.unsure?'<p>Written review queued.</p>':'<button id="unsure" title="Practice this written question again">Unsure · practice again</button>'):'')+
   (format==="Written" && !ok?'<p>Your answer: '+(answer?esc(answer):'No answer')+'</p>':'')+
   (override?'<button id="override-grade">Mark my answer correct</button>':'')+
-  (needsCorrection?'<form id="copy-form"><label>Type the correct term to continue<input id="copy-input" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button>Check term</button><span id="copy-status" role="status"></span></form>':result.copied && !ok?'<p class="copy-done">✓ Correction practiced</p>':'')+
+  (needsCorrection?'<form id="copy-form"><label>Type the correct term to continue<input id="copy-input" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button>Check term</button><span id="copy-status" role="status"></span></form>':result.copied && !ok?'<p class="copy-done">'+resultIcon()+' Correction practiced</p>':'')+
   '</div><button class="primary" id="next" aria-keyshortcuts="Space ArrowRight">'+(run.results.length===run.limit?'View results':'Next question')+'</button> <small class="muted">Space or →</small>';
  if(ok && format==="Written" && !result.unsure)$("#unsure").onclick=()=>{
   markUnsure(result);
