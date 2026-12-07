@@ -128,7 +128,7 @@ function setMasteryText(set){
 }
 function masterySummary(d){
  const counts=labels.map((_,i)=>d.cards.filter(c=>masteryTier(c)===i).length);
- return '<h2>Your mastery</h2><p class="mastery-total"><strong>'+counts[3]+'</strong> of '+d.cards.length+' cards mastered</p><div class="meter mastery-bar" aria-hidden="true">'+counts.map((count,i)=>count?'<span class="s'+i+'" style="flex:'+count+'"></span>':'').reverse().join("")+'</div>'+labels.map((l,i)=>i===4 && !counts[i] ? "" : '<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("");
+ return '<h2>Your mastery</h2><p class="mastery-total"><strong>'+counts[3]+'</strong> of '+d.cards.length+' cards mastered</p><div class="meter mastery-bar" aria-hidden="true">'+counts.map((count,i)=>count?'<span class="s'+i+'" style="flex:'+count+'"></span>':'').reverse().join("")+'</div>'+labels.map((l,i)=>i===4 && !counts[i] ? "" : '<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><span class="stat-values"><span>'+Math.round(1000*counts[i]/(d.cards.length||1))/10+'%</span><b>'+counts[i]+'</b></span></div>').reverse().join("");
 }
 function studyModeButtons(){
  const modes=[

@@ -163,3 +163,4 @@ input[type=checkbox]{width:17px;height:17px;flex:none;accent-color:#7751ba;verti
 [data-theme=dark] :is(.mastery-badge[data-level="4"],#review-links button[data-repeat]){color:#ffb5bf;background:#4b2933;border-color:#955764}
 
 .session-progress{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
+.stat-values{display:inline-flex;align-items:baseline;gap:12px;font-variant-numeric:tabular-nums}.stat-values>span{font-size:.85em;color:var(--soft-ink)}.stat-values>b{min-width:3ch;text-align:right}

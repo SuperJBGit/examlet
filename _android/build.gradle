@@ -1,0 +1,17 @@
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:8.13.0' }
+}
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'io.github.superjbgit.examlet'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'io.github.superjbgit.examlet'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+}
