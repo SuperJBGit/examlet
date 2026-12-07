@@ -82,8 +82,8 @@ async function syncNow(){
     db.deletedIds=latestDeleted;db.sets=updated;
     if(lostSelection)db.selected=updated[0]?.id??null;
     save();
-    if(lostSelection){$("#settings").close();home();}
-    else if(!run && ($("#picker") || $("#empty-library")))home();
+    if(lostSelection){$("#settings").close();renderRoute();}
+    else if(!run && ($("#picker") || $("#empty-library") || $("#library-home")))renderRoute();
    }
    completed=true;
   }

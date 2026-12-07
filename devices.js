@@ -39,8 +39,8 @@ function applyLibrary(snapshot){
  db.sets=snapshot.sets;db.deletedIds=snapshot.deletedIds;
  if(!db.sets.some(s=>s.id===before))db.selected=db.sets[0]?.id??null;
  save();
- if(before!==db.selected){$("#settings").close();home();}
- else if(!run && ($("#picker") || $("#empty-library")))home();
+ if(before!==db.selected){$("#settings").close();renderRoute();}
+ else if(!run && ($("#picker") || $("#empty-library") || $("#library-home")))renderRoute();
 }
 $("#export-library").onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(librarySnapshot())],{type:"application/json"}));

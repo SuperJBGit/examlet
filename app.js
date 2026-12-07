@@ -37,17 +37,77 @@ function bindStars(){
  document.querySelectorAll(".star-toggle").forEach(button=>button.onclick=()=>{
   const isSet=button.dataset.kind==="set";
   const item=isSet?deck():deck().cards[Number(button.dataset.index)];
-  item.starred=!item.starred;
-  item.starredAt=Math.max(Date.now(),(item.starredAt||0)+1);
+  toggleStar(item);
   button.setAttribute("aria-pressed",String(item.starred));
   button.textContent=(item.starred?"★ ":"☆ ")+(isSet?"Set":"Card");
-  save();scheduleSync();
-  if(isSet && $("#picker"))$("#picker").innerHTML=setOptions(deck());
+  if(isSet && $("#picker-items"))$("#picker-items").innerHTML=setOptions(deck());
  });
 }
-function setOptions(current){
- return [...db.sets].sort((a,b)=>Number(!!b.starred)-Number(!!a.starred)).map(s=>'<option value="'+esc(s.id)+'" '+(s.id===current.id?'selected':'')+'>'+(s.starred?'★ ':'')+esc(s.title)+'</option>').join("");
+function setPath(id){return "#set/"+encodeURIComponent(id);}
+function openSet(id){
+ if(!db.sets.some(s=>s.id===id))return;
+ if(location.hash!==setPath(id))history.pushState(null,"",setPath(id));
+ db.selected=id;save();home();window.scrollTo(0,0);
 }
+function sortedSets(){return [...db.sets].sort((a,b)=>Number(!!b.starred)-Number(!!a.starred));}
+function setOptions(current){
+ return sortedSets().map(set=>'<a href="'+setPath(set.id)+'" class="picker-item" data-open="'+esc(set.id)+'" '+(set.id===current.id?'aria-current="true"':'')+'><span class="mini-cover" aria-hidden="true">▤</span><span><strong>'+esc(set.title)+'</strong><small>'+set.cards.length+' cards'+(set.starred?' · Starred':'')+'</small></span>'+(set.id===current.id?'<b aria-hidden="true">✓</b>':'')+'</a>').join("");
+}
+function bindSetLinks(container){
+ container.onclick=e=>{
+  const link=e.target.closest("a[data-open]");
+  if(link && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey){e.preventDefault();openSet(link.dataset.open);}
+ };
+}
+function library(){
+ run=null;
+ const sets=sortedSets(), total=sets.reduce((sum,set)=>sum+set.cards.length,0);
+ const featured=deck(), fresh=sets.length===1 && featured?.id===publicSet.id && !featured.cards.some(c=>c.attempts);
+ $("#app").innerHTML='<section id="library-home"><div class="library-banner"><div class="library-intro"><h1>Your study library</h1><p>'+sets.length+' study '+(sets.length===1?'set':'sets')+' · '+total+' cards</p><div class="actions">'+(featured?'<button class="primary" id="resume-set">'+(fresh?'Try 3 arcade cards':'Open last set')+'</button>':'')+'<button id="library-create">Create a set</button></div></div><div class="folio" aria-hidden="true"><i></i><i></i><i><b>✦</b></i></div></div><div class="library-heading"><h2>Study sets</h2><div class="library-filters"><input id="set-search" type="search" aria-label="Find a study set" placeholder="Find a set…"><button id="star-filter" aria-pressed="false">☆ Starred</button></div></div><div class="shelf" id="shelf"></div></section>';
+ const shelf=$("#shelf");
+ function showSets(){
+  const query=normalize($("#set-search").value);
+  const starred=$("#star-filter").getAttribute("aria-pressed")==="true";
+  const visible=sortedSets().filter(s=>(!starred || s.starred) && normalize(s.title).includes(query));
+  shelf.innerHTML=visible.map(set=>{
+   const mastered=set.cards.filter(c=>c.level===3).length;
+   const tint=Array.from(set.id).reduce((n,c)=>n+c.charCodeAt(0),0)%4;
+   return '<article class="shelf-card tint-'+tint+'"><div class="shelf-top"><span class="book-icon" aria-hidden="true">▤</span><button class="shelf-star" data-star="'+esc(set.id)+'" aria-label="'+(set.starred?'Unstar ':'Star ')+esc(set.title)+'" aria-pressed="'+!!set.starred+'">'+(set.starred?'★':'☆')+'</button></div><a data-open="'+esc(set.id)+'" href="'+setPath(set.id)+'">'+esc(set.title)+'</a><p>'+set.cards.length+' cards</p><div class="shelf-meter"><i style="width:'+100*mastered/set.cards.length+'%"></i></div><small>'+mastered+' mastered</small></article>';
+  }).join("") || '<p class="muted">'+(!db.sets.length?'Create your first set to start studying.':starred?'No starred sets match. Star a set in your library to find it here.':'No sets match your search.')+'</p>';
+  shelf.querySelectorAll("[data-star]").forEach(button=>button.onclick=()=>{
+   const set=db.sets.find(s=>s.id===button.dataset.star);toggleStar(set);showSets();
+   const replacement=[...shelf.querySelectorAll("[data-star]")].find(b=>b.dataset.star===set.id);
+   (replacement||$("#star-filter")).focus();
+  });
+ }
+ $("#library-create").onclick=()=>$("#new").click();
+ if(featured)$("#resume-set").onclick=()=>{openSet(featured.id);if(fresh)$("#try-round").click();};
+ $("#set-search").oninput=showSets;
+ $("#star-filter").onclick=e=>{const b=e.currentTarget;b.setAttribute("aria-pressed",String(b.getAttribute("aria-pressed")!=="true"));showSets();};
+ bindSetLinks(shelf);showSets();
+}
+function toggleStar(item){
+ item.starred=!item.starred;
+ item.starredAt=Math.max(Date.now(),(item.starredAt||0)+1);
+ save();scheduleSync();
+}
+function renderRoute(){
+ if(location.hash.startsWith("#set/")){
+  const set=db.sets.find(s=>setPath(s.id)===location.hash);
+  if(set){db.selected=set.id;save();home();return;}
+  history.replaceState(null,"",location.pathname+location.search);
+ }
+ library();
+}
+window.addEventListener("popstate",renderRoute);
+document.addEventListener("click",e=>{
+ const picker=$("#picker");
+ if(picker?.open && !picker.contains(e.target))picker.open=false;
+});
+document.addEventListener("keydown",e=>{
+ const picker=$("#picker");
+ if(e.key==="Escape" && picker?.open){picker.open=false;picker.querySelector("summary").focus();}
+});
 function home(){
  run=null;
  const d=deck();
@@ -57,7 +117,7 @@ function home(){
   return;
  }
  const counts=labels.map((_,i)=>d.cards.filter(c=>c.level===i).length);
- $("#app").innerHTML='<div class="tools"><span class="eyebrow">My study sets</span><select aria-label="Select study set" id="picker">'+setOptions(d)+'</select></div><section class="hero"><div class="copy"><div class="row hero-label"><div class="eyebrow">Study set</div>'+starControl("set",0,d)+'</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><div class="meter"><i style="width:'+(100*counts[3]/d.cards.length)+'%"></i></div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small>'+labels[c.level]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
+ $("#app").innerHTML='<nav class="set-nav" aria-label="Study set navigation"><a href="./" data-library>Library</a><span aria-hidden="true">/</span><span>Study set</span><details id="picker"><summary>Switch set <span aria-hidden="true">⌄</span></summary><div class="picker-panel"><div class="picker-title">Your library</div><div id="picker-items">'+setOptions(d)+'</div></div></details></nav><section class="hero"><div class="copy"><div class="row hero-label"><div class="eyebrow">Study set</div>'+starControl("set",0,d)+'</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><p class="mastery-total"><strong>'+counts[3]+'</strong> of '+d.cards.length+' cards mastered</p><div class="meter"><i style="width:'+(100*counts[3]/d.cards.length)+'%"></i></div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small>'+labels[c.level]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
  bindStars();
  const firstVisit=d.id===publicSet.id && !db.sets.some(s=>s.id!==publicSet.id && s.id!=="engineering") && !d.cards.some(card=>card.attempts);
  if(firstVisit){
@@ -79,7 +139,7 @@ function home(){
   $("#search-status").textContent=query?matches+" of "+d.cards.length+" cards":"";
  };
  $("#delete-set").onclick=()=>confirmDeletion(d.id);
- $("#picker").onchange=e=>{db.selected=e.target.value;save();home();};
+ bindSetLinks($("#picker-items"));
  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>configure(b.dataset.mode));
 }
 function confirmDeletion(id){
@@ -93,7 +153,7 @@ function confirmDeletion(id){
   db.deletedIds=[...new Set([...(db.deletedIds||[]),id])];
   db.sets=db.sets.filter(item=>item.id!==id);
   if(db.selected===id)db.selected=db.sets[0]?.id??null;
-  save();scheduleSync();home();
+  save();scheduleSync();history.replaceState(null,"",location.pathname+location.search);library();
  };
  window.scrollTo(0,0);
 }
@@ -105,7 +165,7 @@ $("#setform").onsubmit=async e=>{
  const cards=$("#pairs").value.trim().split(/\r?\n/).map(line=>{const match=line.match(/^([^\t|]+)[\t|](.+)$/);return match && {term:match[1].trim(),def:match[2].trim(),level:0,attempts:0};});
  const title=$("#title").value.trim();
  if(!title || cards.length<2 || cards.some(c=>!c?.term || !c?.def) || ["term","def"].some(k=>new Set(cards.map(c=>normalize(c[k]))).size!==cards.length)){alert("Give the set a name and enter at least two cards. Each term and definition must be unique.");return;}
- const id=crypto.randomUUID(); db.sets.push({id,title,cards}); db.selected=id;save();scheduleSync();$("#import-status").textContent="";$("#editor").close();e.target.reset();home();
+ const id=crypto.randomUUID(); db.sets.push({id,title,cards}); db.selected=id;save();scheduleSync();$("#import-status").textContent="";$("#editor").close();e.target.reset();openSet(id);
 };
 const formatInputs = [...document.querySelectorAll("#format-list input")];
 const preferences = { Learn: [...formats], Test: [...formats] };
@@ -370,7 +430,15 @@ function finish(r=run, refresh=false){
  });
  if(!refresh && r.mode==="Test" && correct>0)celebrate($(".session h1"));
 }
-home();
+document.addEventListener("click",event=>{
+ const link=event.target.closest("a[data-library]");
+ if(!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+ event.preventDefault();
+ if(run && !confirm("Leave this session? Completed answers are saved."))return;
+ if(location.hash)history.pushState(null,"",location.pathname+location.search);
+ library();window.scrollTo(0,0);
+});
+renderRoute();
 async function previewFile(){
  const file=$("#cardfile").files[0];
  if(!file)return false;
