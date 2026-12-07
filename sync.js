@@ -45,6 +45,7 @@ async function syncNow(){
  const request=(url,options={})=>fetch(url,{headers,cache:"no-store",redirect:"error",...options});
  try{
   syncMessage("Syncing…");
+  if(current.provider==="google"){await syncGoogle(current);return;}
   const info=await request(repoUrl);
   if(!info.ok)throw Error("Check the repository name and the token’s repository access.");
   if((await info.json()).private!==true)throw Error("Choose a private repository to sync.");
@@ -81,7 +82,7 @@ async function syncNow(){
   if(!completed)throw Error("The repository changed during sync. Try again.");
   syncMessage("Synced at "+new Date().toLocaleTimeString());$("#sync-open").textContent="Synced";
  }catch(error){
-  if(connection===current){syncMessage(error.message || "Sync failed. Local progress is saved.");$("#sync-open").textContent="Sync issue";}
+  if(connection===current || (!connection && current.expired)){syncMessage(error.message || "Sync failed. Local progress is saved.");$("#sync-open").textContent="Sync issue";}
  }finally{
   syncing=false;
   if(syncAgain){syncAgain=false;scheduleSync();}
@@ -101,7 +102,8 @@ $("#sync-form").onsubmit=event=>{
 };
 $("#disconnect").onclick=()=>{
  connection=null;clearTimeout(syncTimer);$("#sync-key").disabled=false;$("#repo-name").disabled=false;
- $("#disconnect").hidden=true;$("#connect").textContent="Connect and sync";$("#sync-open").textContent="Sync";syncMessage("Disconnected. Local cards and progress are available on this device.");
+ $("#google-connect").textContent="Continue with Google";$("#advanced-sync").hidden=false;
+ $("#disconnect").hidden=true;$("#connect").textContent="Connect and sync";$("#sync-open").textContent="Devices";syncMessage("Disconnected. Local cards and progress are available on this device.");
 };
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)scheduleSync();});
 setInterval(()=>{if(connection && !document.hidden)syncNow();},60000);

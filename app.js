@@ -34,6 +34,15 @@ function home(){
  }
  const counts=labels.map((_,i)=>d.cards.filter(c=>c.level===i).length);
  $("#app").innerHTML='<div class="tools"><span class="eyebrow">My study sets</span><select aria-label="Select study set" id="picker">'+db.sets.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===d.id?'selected':'')+'>'+esc(s.title)+'</option>').join("")+'</select></div><section class="hero"><div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><div class="meter"><i style="width:'+(100*counts[3]/d.cards.length)+'%"></i></div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div>'+d.cards.map(c=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><small>'+labels[c.level]+'</small></div>').join("")+'</section>';
+ const firstVisit=db.sets.length===1 && d.id==="engineering" && !d.cards.some(card=>card.attempts);
+ if(firstVisit){
+  $(".hero .eyebrow").textContent="Welcome to Examlet";
+  $(".hero h1").textContent="Try your first study round";
+  $(".hero p").textContent="Explore three engineering design cards, or start with your own material.";
+  $(".hero .copy").insertAdjacentHTML("beforeend",'<div class="actions hero-actions"><button id="try-round" class="primary">Try 3 cards</button><button id="first-create">Create my set</button></div>');
+  $("#try-round").onclick=()=>{mode="Learn";startRound(prioritize(deck().cards.map((_,i)=>i)).slice(0,3),preferences.Learn,3);};
+  $("#first-create").onclick=()=>$("#new").click();
+ }
  $("#delete-set").onclick=()=>confirmDeletion(d.id);
  $("#picker").onchange=e=>{db.selected=e.target.value;save();home();};
  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>configure(b.dataset.mode));
@@ -134,9 +143,12 @@ $("#setup").onsubmit=e=>{
  if(learn)try{localStorage.setItem("recall-learn-formats",JSON.stringify(selected));}catch{}
  const order=prioritize(pool);
  const limit=learn?order.length:Number($("#count").value);
+ startRound(order,selected,limit);
+};
+function startRound(order,selected,limit){
  run={mode,formats:shuffle(selected),order,firstIndex:0,reviews:[],retried:new Set(),limit,results:[],graded:false};
  $("#settings").close();next();
-};
+}
 function choices(card){
  const words=s=>new Set(normalize(s).split(/\W+/).filter(w=>w.length>3 && !["that","with","design"].includes(w)));
  const a=words(card.def+" "+card.term);

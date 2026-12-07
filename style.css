@@ -16,3 +16,21 @@
 @media(prefers-reduced-motion:reduce){.confetti{display:none}}
 .question-type{display:flex;align-items:center;gap:10px;color:#565068;font-size:15px}.question-type select{font:inherit;color:#302942;background:#f7f5fd;border:1px solid #cfc7dd;border-radius:8px;padding:8px;min-height:44px}
 .choices button{display:flex;align-items:center;gap:12px}.choices kbd{display:grid;place-items:center;flex:none;width:1.8em;height:1.8em;border:1px solid #c8bfd8;border-radius:6px;background:white;color:#514465;font:600 .875rem/1 monospace}
+[hidden]{display:none!important}.hero{background:radial-gradient(ellipse at 95% 120%,#a8e5e0 0,transparent 52%),linear-gradient(125deg,#eee9ff,#d8c9fc)}.hero-actions{margin-top:20px}.mode{transition:border-color .15s,box-shadow .15s}.mode:hover{border-color:#9482b8;box-shadow:0 4px 14px #372c5714}
+#theme{margin-left:auto;background:transparent;color:white;border-color:#737287;min-width:40px;padding:6px;font-size:20px}#sync-open{margin-left:0}
+#sync-dialog section{padding:14px 0;border-bottom:1px solid #c5bfce}#sync-dialog summary{padding:16px 0;cursor:pointer;font-weight:600}
+:root[data-theme=dark]{color-scheme:dark;background:#161521;color:#eeeaf7}
+[data-theme=dark] :is(.mode,.panel,.card,.session,dialog){background:#242331;border-color:#484453}
+[data-theme=dark] :is(.eyebrow,.muted,.mode p,.card span,dialog p,.question-type,#import-status,#sync-status){color:#cec8d8}
+[data-theme=dark] .hero{background:radial-gradient(ellipse at 95% 120%,#286561,transparent 55%),#3c305a;border-color:#605375}
+[data-theme=dark] .hero p{color:#eee6fa}
+[data-theme=dark] :is(select,input:not([type=checkbox]),textarea,.choices button,.flip,.card small,.question-type select,.choices kbd){color:#f6f1fb;background:#302d3f;border-color:#696178}
+[data-theme=dark] button{color:#f3ecff;background:#443b55}
+[data-theme=dark] .primary{background:#cfb7ff;color:#2d1e40}
+[data-theme=dark] .meter{background:#4a4658}
+[data-theme=dark] .cards #delete-set{color:#ffa8ae}
+[data-theme=dark] .feedback.right{background:#183e30;color:#c4f7d9}
+[data-theme=dark] .feedback.wrong{background:#4b292e;color:#ffdbdc}
+[data-theme=dark] a:not(.brand){color:#ddbeff}
+@media(max-width:450px){.bar{gap:5px;padding:0 10px}.hero:has(.hero-actions) .art{display:none}.hero:has(.hero-actions) .copy{max-width:100%}.hero-actions button{flex:auto}.brand{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.mode{transition:none}}
