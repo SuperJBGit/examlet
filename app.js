@@ -118,7 +118,7 @@ function home(){
   return;
  }
  const counts=labels.map((_,i)=>d.cards.filter(c=>c.level===i).length);
- $("#app").innerHTML='<nav class="set-nav" aria-label="Study set navigation"><a href="./" data-library>Library</a><span aria-hidden="true">/</span><span>Study set</span><details id="picker"><summary>Switch set <span aria-hidden="true">⌄</span></summary><div class="picker-panel"><div class="picker-title">Your library</div><div id="picker-items">'+setOptions(d)+'</div></div></details></nav><section class="hero"><div class="copy"><div class="row hero-label"><div class="eyebrow">Study set</div>'+starControl("set",0,d)+'</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><p class="mastery-total"><strong>'+counts[3]+'</strong> of '+d.cards.length+' cards mastered</p><div class="meter"><i style="width:'+(100*counts[3]/d.cards.length)+'%"></i></div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small>'+labels[c.level]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
+ $("#app").innerHTML='<nav class="set-nav" aria-label="Study set navigation"><a href="./" data-library>Library</a><span aria-hidden="true">/</span><span>Study set</span><details id="picker"><summary>Switch set <svg class="picker-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="picker-panel"><div class="picker-title">Your library</div><div id="picker-items">'+setOptions(d)+'</div></div></details></nav><section class="hero"><div class="copy"><div class="row hero-label"><div class="eyebrow">Study set</div>'+starControl("set",0,d)+'</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><p class="mastery-total"><strong>'+counts[3]+'</strong> of '+d.cards.length+' cards mastered</p><div class="meter mastery-bar" aria-hidden="true">'+counts.map((count,i)=>count?'<span class="s'+i+'" style="flex:'+count+'"></span>':'').reverse().join("")+'</div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small>'+labels[c.level]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
  bindStars();
  const firstVisit=d.id===publicSet.id && !db.sets.some(s=>s.id!==publicSet.id && s.id!=="engineering") && !d.cards.some(card=>card.attempts);
  if(firstVisit){
@@ -226,12 +226,22 @@ function prioritize(pool){
  return pool.map(i=>({i,key:-Math.log(1-Math.random())/weights[cards[i].level]}))
   .sort((a,b)=>a.key-b.key).map(item=>item.i);
 }
-const reviewGap=3;
+const writtenGap=8;
+const retryGap=3;
 function nextLearnQuestion(){
- const due=run.reviews[0];
- if(due && (due.after<=run.results.length || run.firstIndex===run.order.length)){
-  return run.reviews.shift();
+ const answered=run.results.length;
+ const hasNew=run.firstIndex<run.order.length;
+ const remainingNew=run.order.length-run.firstIndex;
+ const previous=run.results.at(-1)?.idx;
+ let best=-1;
+ for(const [i,review] of run.reviews.entries()){
+  // Keep enough questions in reserve to space the final written reviews.
+  if(hasNew && (review.after>answered || (review.stage==="recall" && remainingNew+run.reviews.length<=writtenGap+1)))continue;
+  const current=run.reviews[best];
+  if(!current || (review.idx!==previous && current.idx===previous) ||
+     ((review.idx===previous)===(current.idx===previous) && review.after<current.after))best=i;
  }
+ if(best>=0)return run.reviews.splice(best,1)[0];
  return {idx:run.order[run.firstIndex++],format:"Multiple choice",stage:"first"};
 }
 function scheduleLearnReview(ok){
@@ -243,7 +253,7 @@ function scheduleLearnReview(ok){
   stage="retry";
   run.retried.add(run.idx);
  }else{return;}
- run.reviews.push({idx:run.idx,format,stage,after:run.results.length+1+reviewGap});
+ run.reviews.push({idx:run.idx,format,stage,after:run.results.length+1+(stage==="recall"?writtenGap:retryGap)});
  run.limit++;
 }
 $("#setup").onsubmit=e=>{
@@ -379,7 +389,7 @@ function markUnsure(result){
   save();scheduleSync();
  }
  if(run?.mode==="Learn"){
-  run.reviews.push({idx:result.idx,format:"Written",stage:"recall",after:run.results.length+reviewGap});
+  run.reviews.push({idx:result.idx,format:"Written",stage:"recall",after:run.results.length+writtenGap});
   run.limit++;
  }
 }
