@@ -120,7 +120,7 @@ function eligibleLearnCards(cards,indices){
 function sessionPool(){
  const cards=deck().cards;
  const indices=cards.flatMap((card,i)=>(!$("#starred-only").checked || card.starred) && (mode!=="Learn" || !$("#weak-only").checked || card.level===1) ? [i] : []);
- return mode==="Learn"?eligibleLearnCards(cards,indices):indices;
+ return mode==="Learn" && !$("#starred-only").checked?eligibleLearnCards(cards,indices):indices;
 }
 function updateScope(){
  const count=sessionPool().length;
@@ -129,12 +129,18 @@ function updateScope(){
   $("#count").value=Math.min(Number($("#count").value)||1,Math.max(1,count));
  }
  $("#scope-summary").textContent=count
-  ? count+" "+(count===1?"card":"cards")+" available."+(mode==="Learn"?" Start with multiple choice. Mastered cards sit out while unseen cards remain in this selection.":"")
+  ? count+" "+(count===1?"card":"cards")+" available."+(mode==="Learn"?($("#starred-only").checked?" All starred cards are included, even mastered ones.":" Mastered cards sit out while unseen cards remain."):"")
   : "No cards match. Change the filters or star a card in your set.";
  $("#start-session").disabled=!count;
 }
-$("#weak-only").onchange=updateScope;
-$("#starred-only").onchange=updateScope;
+$("#weak-only").onchange=()=>{
+ if($("#weak-only").checked)$("#starred-only").checked=false;
+ updateScope();
+};
+$("#starred-only").onchange=()=>{
+ if($("#starred-only").checked)$("#weak-only").checked=false;
+ updateScope();
+};
 function configure(m){
  mode=m;
  const learn=m==="Learn";
