@@ -213,17 +213,57 @@ function celebrate(target){
  setTimeout(()=>burst.remove(),1200);
 }
 function grade(ok,answer){
- if(run.graded)return;run.graded=true;const c=deck().cards[run.idx];recordAttempt(c);c.level=ok?(c.level>=2?3:2):1;
- if(run.mode==="Learn"){$("#current-format").disabled=true;scheduleLearnReview(ok);}
- run.results.push({idx:run.idx,format:run.format,ok,answer});save();scheduleSync();
+ if(run.graded)return;
+ run.graded=true;
+ const card=deck().cards[run.idx];
+ const correctLevel=card.level>=2?3:2;
+ recordAttempt(card);
+ card.level=ok?correctLevel:1;
+ const result={idx:run.idx,format:run.format,ok,answer,correctLevel,reviewedAt:card.reviewedAt};
+ if(run.mode==="Learn"){
+  $("#current-format").disabled=true;
+  const before=run.reviews.length;
+  scheduleLearnReview(ok);
+  if(run.reviews.length>before)result.followUp=run.reviews.at(-1);
+ }
+ run.results.push(result);save();scheduleSync();
  if(run.mode==="Test"){next();return;}
- $("#answer").innerHTML="";$("#response").innerHTML='<div class="feedback '+(ok?'right':'wrong')+'">'+feedbackHeading(ok)+'<p>'+(ok?'':'Correct answer: ')+esc(c.term)+'</p></div><button class="primary" id="next" aria-keyshortcuts="Space ArrowRight">'+(run.results.length===run.limit?'View results':'Next question')+'</button> <small class="muted">Space or →</small>';$("#next").onclick=next;$("#next").focus();
+ showLearnFeedback(result);
+}
+function markWrittenCorrect(result){
+ if(result.ok || result.format!=="Written")return;
+ result.ok=true;
+ const card=deck().cards[result.idx];
+ if(card.reviewedAt===result.reviewedAt){
+  card.level=result.correctLevel;
+  card.reviewedAt=Math.max(Date.now(),card.reviewedAt+1);
+  save();scheduleSync();
+ }
+}
+function showLearnFeedback(result){
+ const {ok,format,answer,idx}=result;
+ const override=!ok && format==="Written";
+ $("#answer").innerHTML="";
+ $("#response").innerHTML='<div class="feedback '+(ok?'right':'wrong')+'">'+feedbackHeading(ok)+'<p>'+(ok?'':'Correct answer: ')+esc(deck().cards[idx].term)+'</p>'+
+  (override?'<p>Your answer: '+esc(answer)+'</p><button id="override-grade">Mark my answer correct</button>':'')+
+  '</div><button class="primary" id="next" aria-keyshortcuts="Space ArrowRight">'+(run.results.length===run.limit?'View results':'Next question')+'</button> <small class="muted">Space or →</small>';
+ if(override)$("#override-grade").onclick=()=>{
+  markWrittenCorrect(result);
+  const retry=run.reviews.indexOf(result.followUp);
+  if(retry>=0){run.reviews.splice(retry,1);run.limit--;run.retried.delete(idx);}
+  showLearnFeedback(result);
+ };
+ $("#next").onclick=next;$("#next").focus();
  if(ok)celebrate($("#response .feedback"));
 }
-function finish(){
- const r=run,correct=r.results.filter(x=>x.ok).length;
- $("#app").innerHTML='<section class="session"><div class="eyebrow">'+r.mode+' results</div><h1>'+correct+' of '+r.results.length+' correct</h1><p class="muted">'+(r.results.length?'Your mastery has been updated. Missed cards receive more practice in future sessions.':'No questions answered.')+'</p>'+r.results.map(x=>{const c=deck().cards[x.idx];return '<div class="feedback '+(x.ok?'right':'wrong')+'">'+feedbackHeading(x.ok)+' · '+esc(c.term)+'<p>'+esc(c.def)+'</p><small>'+x.format+' · Your answer: '+esc(x.answer)+'</small></div>';}).join("")+'<button class="primary" id="back">Back to study set</button></section>';run=null;$("#back").onclick=home;window.scrollTo(0,0);
- if(r.mode==="Test" && correct>0)celebrate($(".session h1"));
+function finish(r=run, refresh=false){
+ const correct=r.results.filter(x=>x.ok).length;
+ $("#app").innerHTML='<section class="session"><div class="eyebrow">'+r.mode+' results</div><h1>'+correct+' of '+r.results.length+' correct</h1><p class="muted">'+(r.results.length?'Your mastery has been updated. Missed cards receive more practice in future sessions.':'No questions answered.')+'</p>'+r.results.map((x,i)=>{const c=deck().cards[x.idx];return '<div class="feedback '+(x.ok?'right':'wrong')+'">'+feedbackHeading(x.ok)+' · '+esc(c.term)+'<p>'+esc(c.def)+'</p><small>'+x.format+' · Your answer: '+esc(x.answer)+'</small>'+(r.mode==="Test" && !x.ok && x.format==="Written"?'<p><button data-override="'+i+'">Mark my answer correct</button></p>':'')+'</div>';}).join("")+'<button class="primary" id="back">Back to study set</button></section>';run=null;$("#back").onclick=home;if(!refresh)window.scrollTo(0,0);
+ document.querySelectorAll("[data-override]").forEach(button=>button.onclick=()=>{
+  markWrittenCorrect(r.results[Number(button.dataset.override)]);
+  finish(r,true);
+ });
+ if(!refresh && r.mode==="Test" && correct>0)celebrate($(".session h1"));
 }
 home();
 async function previewFile(){
