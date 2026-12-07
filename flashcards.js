@@ -20,6 +20,9 @@ function mountFlashcards(set) {
  };
  function draw() {
   const card = set.cards[state.index];
+  for(const option of $("#review-links").children){
+   option.setAttribute("aria-pressed",String(Number(option.dataset.index)===state.index));
+  }
   $("#flash-position").textContent = (state.index+1)+" / "+set.cards.length;
   $("#flash-side").textContent = state.back ? "Term" : "Definition";
   $("#flash-text").textContent = state.back ? card.term : card.def;
@@ -45,6 +48,8 @@ function mountFlashcards(set) {
    if (card.level !== level) continue;
    const button = document.createElement("button");
    button.type = "button";
+   button.dataset.index = index;
+   button.setAttribute("aria-controls","flip-card");
    button.textContent = card.term;
    button.onclick = () => {
     move(index);

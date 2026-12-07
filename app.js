@@ -145,7 +145,7 @@ function home(){
   return;
  }
 
- $("#app").innerHTML='<nav class="set-nav" aria-label="Study set navigation"><a href="./" data-library>Library</a><span aria-hidden="true">/</span><span>Study set</span><details id="picker"><summary>Switch set <svg class="picker-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="picker-panel"><div class="picker-title">Your library</div><div id="picker-items">'+setOptions(d)+'</div></div></details></nav><section class="hero">'+starControl("set",0,d)+'<div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p id="set-mastery">'+setMasteryText(d)+'</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><div class="study-column"><section><h2>Study modes</h2><div class="modes">'+studyModeButtons()+'</div></section><section class="set-flashcards" id="set-flashcards" aria-label="Flashcards"></section></div><aside class="study-sidebar"><section class="panel">'+masterySummary(d)+'</section><section class="panel review-panel"><h2 id="review-title"></h2><div id="review-links"></div></section></aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small data-level="'+c.level+'">'+labels[c.level]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
+ $("#app").innerHTML='<nav class="set-nav" aria-label="Study set navigation"><a href="./" data-library>Library</a><span aria-hidden="true">/</span><span>Study set</span><details id="picker"><summary>Switch set <svg class="picker-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="picker-panel"><div class="picker-title">Your library</div><div id="picker-items">'+setOptions(d)+'</div></div></details></nav><section class="hero">'+starControl("set",0,d)+'<div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p id="set-mastery">'+setMasteryText(d)+'</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><div class="study-column"><section><h2>Study modes</h2><div class="modes">'+studyModeButtons()+'</div></section><section class="set-flashcards" id="set-flashcards" aria-label="Flashcards"></section></div><aside class="study-sidebar"><section class="panel">'+masterySummary(d)+'</section><section class="panel review-panel"><h2 id="review-title"></h2><p class="picker-help">Select a term to show its flashcard.</p><div id="review-links" role="group" aria-labelledby="review-title"></div></section></aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small data-level="'+c.level+'">'+labels[c.level]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
  bindStars();
  mountFlashcards(d);
  const firstVisit=d.id===publicSet.id && !db.sets.some(s=>s.id!==publicSet.id && s.id!=="engineering") && !d.cards.some(card=>card.attempts);
@@ -271,7 +271,8 @@ function nextLearnQuestion(){
  }
  if(best>=0)return run.reviews.splice(best,1)[0];
  const idx=run.order[run.firstIndex++];
- if(deck().cards[idx].flashcardCredit && run.formats.includes("Written"))return {idx,format:"Written",stage:"recall"};
+ const card=deck().cards[idx];
+ if((card.level===2 || (card.level===3 && card.flashcardCredit)) && run.formats.includes("Written"))return {idx,format:"Written",stage:"recall"};
  return {idx,format:"Multiple choice",stage:"first"};
 }
 function scheduleLearnReview(ok){
@@ -384,7 +385,10 @@ function grade(ok,answer){
  if(run.graded)return;
  run.graded=true;
  const card=deck().cards[run.idx];
- const correctLevel=card.level>=2?3:2;
+ let correctLevel=card.level>=2?3:2;
+ if(run.mode==="Learn" && run.formats.includes("Written")){
+  correctLevel=run.format==="Written" || card.level===3 ? 3 : 2;
+ }
  recordAttempt(card);
  if(run.mode==="Learn")card.flashcardCredit=false;
  card.level=ok?correctLevel:1;
