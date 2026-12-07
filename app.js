@@ -156,9 +156,8 @@ function renderQuestion(){
   '<label class="question-type">Question type <select id="current-format">'+formats.map(f=>'<option'+(f===run.format?' selected':'')+'>'+f+'</option>').join("")+'</select></label>':
   '<p class="muted">'+run.format+'</p>';
  const c=deck().cards[run.idx];
- $("#app").innerHTML='<section class="session"><div class="row"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span><button id="exit">Exit</button></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div>'+formatControl+'<h1 tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
+ $("#app").innerHTML='<section class="session"><div class="row"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span><button id="exit">Exit</button></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div>'+formatControl+'<h1 id="question-prompt" tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
  if(run.mode==="Learn")$("#current-format").onchange=e=>{run.format=e.target.value;renderQuestion();};
- $(".session h1").focus();
  $("#exit").onclick=()=>{if(confirm("End this session and view your results?"))finish();};
  const box=$("#answer");
  if(run.format==="Multiple choice"){
@@ -172,8 +171,10 @@ function renderQuestion(){
    box.append(button);
   });
  }
- if(run.format==="Written"){box.innerHTML='<form><label>Your term<input autocomplete="off" required maxlength="500"></label><button class="primary">Submit answer</button></form>';box.firstChild.onsubmit=e=>{e.preventDefault();const v=box.querySelector("input").value;if(v.trim())grade(normalize(v)===normalize(c.term),v);};}
+ if(run.format==="Written"){box.innerHTML='<form><label>Your term<input aria-describedby="question-prompt" autocomplete="off" required maxlength="500"></label><button class="primary">Submit answer</button></form>';box.firstChild.onsubmit=e=>{e.preventDefault();const v=box.querySelector("input").value;if(v.trim())grade(normalize(v)===normalize(c.term),v);};}
  if(run.format==="Flashcard"){box.innerHTML='<p class="muted">Recall the term before revealing it.</p><button class="flip">Reveal term</button>';box.querySelector("button").onclick=()=>{box.innerHTML='<h2>'+esc(c.term)+'</h2><p>Did you recall the term?</p><div class="actions"><button id="miss">Still learning</button><button class="primary" id="know">Got it</button></div>';$("#miss").onclick=()=>grade(false,"Still learning");$("#know").onclick=()=>grade(true,"Got it");};}
+ const focusTarget=run.format==="Written"?box.querySelector("input"):$(".session h1");
+ focusTarget.focus();
 }
 function handleStudyKey(event){
  if(!run || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)return;
