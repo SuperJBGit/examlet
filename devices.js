@@ -65,12 +65,28 @@ const googleClientId="3967542683-gp7opcp5fi59u35ejavjc89iaa0v2tav.apps.googleuse
 const driveScope="https://www.googleapis.com/auth/drive.appdata";
 const driveBase="https://www.googleapis.com/drive/v3/files";
 const uploadBase="https://www.googleapis.com/upload/drive/v3/files";
+const googleSessionKey="examlet-google-tab";
 let googleClient;
+function connectGoogle(token){
+ connection={provider:"google",token,cache:new Map(),fileId:null};
+ $("#google-panel").hidden=false;$("#google-connect").disabled=false;
+ $("#disconnect").hidden=false;$("#advanced-sync").hidden=true;
+ $("#google-connect").textContent="Sync now";$("#sync-open").textContent="Syncing…";
+ syncNow();
+}
+function restoreGoogle(){
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(googleSessionKey));
+  if(saved && typeof saved.token==="string" && saved.token && Number.isFinite(saved.expiresAt) && saved.expiresAt>Date.now()){
+   connectGoogle(saved.token);
+  }else{sessionStorage.removeItem(googleSessionKey);}
+ }catch{}
+}
 function prepareGoogle(){
  if(!googleClientId)return;
  $("#google-panel").hidden=false;
  const button=$("#google-connect");
- button.disabled=true;
+ button.disabled=connection?.provider!=="google";
  const script=document.createElement("script");
  script.src="https://accounts.google.com/gsi/client";script.async=true;
  script.onload=()=>{
@@ -80,15 +96,15 @@ function prepareGoogle(){
     if(response.error || !google.accounts.oauth2.hasGrantedAllScopes(response,driveScope)){
      syncMessage("Google access was not granted. Your local library is available.");return;
     }
-    connection={provider:"google",token:response.access_token,cache:new Map(),fileId:null};
-    $("#disconnect").hidden=false;$("#advanced-sync").hidden=true;
-    button.textContent="Sync now";syncNow();
+    const token=response.access_token,expiresAt=Date.now()+Number(response.expires_in)*1000;
+    try{sessionStorage.setItem(googleSessionKey,JSON.stringify({token,expiresAt}));}catch{}
+    connectGoogle(token);
    },
    error_callback:()=>syncMessage("Google sign-in did not finish. You can try again.")
   });
   button.disabled=false;
  };
- script.onerror=()=>{syncMessage("Google sign-in could not load. Reopen Examlet or use a library file.");};
+ script.onerror=()=>{if(connection?.provider==="google")return;syncMessage("Google sign-in could not load. Reopen Examlet or use a library file.");};
  document.head.append(script);
  button.onclick=()=>{
   if(connection?.provider==="google"){syncNow();return;}
@@ -143,3 +159,5 @@ async function syncGoogle(current){
  syncMessage("Google Drive synced at "+new Date().toLocaleTimeString());$("#sync-open").textContent="Synced";
 }
 $("#sync-open").addEventListener("click",prepareGoogle,{once:true});
+
+restoreGoogle();

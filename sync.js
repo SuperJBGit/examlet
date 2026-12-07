@@ -113,6 +113,7 @@ $("#sync-form").onsubmit=event=>{
  syncNow();
 };
 $("#disconnect").onclick=()=>{
+ if(connection?.provider==="google")try{sessionStorage.removeItem(googleSessionKey);}catch{}
  connection=null;clearTimeout(syncTimer);$("#sync-key").disabled=false;$("#repo-name").disabled=false;
  $("#google-connect").textContent="Continue with Google";$("#advanced-sync").hidden=false;
  $("#disconnect").hidden=true;$("#connect").textContent="Connect and sync";$("#sync-open").textContent="Devices";syncMessage("Disconnected. Local cards and progress are available on this device.");

@@ -149,7 +149,7 @@ function home(){
   return;
  }
 
- $("#app").innerHTML='<nav class="set-nav" aria-label="Study set navigation"><a href="./" data-library>Library</a><span aria-hidden="true">/</span><span>Study set</span><details id="picker"><summary>Switch set <svg class="picker-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="picker-panel"><div class="picker-title">Your library</div><div id="picker-items">'+setOptions(d)+'</div></div></details></nav><section class="hero">'+starControl("set",0,d)+'<div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p id="set-mastery">'+setMasteryText(d)+'</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><div class="study-column"><section><h2>Study modes</h2><div class="modes">'+studyModeButtons()+'</div></section><section class="set-flashcards" id="set-flashcards" aria-label="Flashcards"></section></div><aside class="study-sidebar"><section class="panel">'+masterySummary(d)+'</section><section class="panel review-panel"><h2 id="review-title"></h2><p class="picker-help">Select a term to show its flashcard.</p><div id="review-links" role="group" aria-labelledby="review-title"></div></section></aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small data-level="'+masteryTier(c)+'">'+labels[masteryTier(c)]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
+ $("#app").innerHTML='<nav class="set-nav" aria-label="Study set navigation"><a href="./" data-library>Library</a><span aria-hidden="true">/</span><span>Study set</span><details id="picker"><summary>Switch set <svg class="picker-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="picker-panel"><div class="picker-title">Your library</div><div id="picker-items">'+setOptions(d)+'</div></div></details></nav><section class="hero">'+starControl("set",0,d)+'<div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p id="set-mastery">'+setMasteryText(d)+'</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><div class="study-column"><section><h2>Study modes</h2><div class="modes">'+studyModeButtons()+'</div></section><section class="set-flashcards" id="set-flashcards" aria-label="Flashcards"></section></div><aside class="study-sidebar"><section class="panel">'+masterySummary(d)+'</section><section class="panel review-panel"><h2 id="review-title"></h2><p class="picker-help">Select a term to show its flashcard.</p><div id="review-links" role="group" aria-labelledby="review-title"></div></section></aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta">'+masteryBadge(c)+''+starControl("card",i,c)+'</div></div>').join("")+'</section>';
  bindStars();
  mountFlashcards(d);
  const firstVisit=d.id===publicSet.id && !db.sets.some(s=>s.id!==publicSet.id && s.id!=="engineering") && !d.cards.some(card=>card.attempts);
@@ -224,7 +224,7 @@ function updateScope(){
  $("#scope-summary").textContent=count
   ? count+" "+(count===1?"card":"cards")+" available."+(mode==="Learn"?($("#starred-only").checked?" All starred cards are included, even mastered ones.":" Mastered cards sit out while unseen cards remain."):"")
   : "No cards match. Change the filters or star a card in your set.";
- $("#start-session").disabled=!count;
+ $("#start-session").disabled=!count && !(run?.mode==="Learn" && selectedScope()===run.scope);
 }
 $("#weak-only").onchange=()=>{
  if($("#weak-only").checked)$("#starred-only").checked=false;
@@ -256,16 +256,18 @@ function configure(m){
  $("#dispatch-settings").hidden=!learn;
  $("#dispatch-settings").open=false;
  for(const [key,field] of Object.entries(dispatchFields))field.value=String(dispatchPolicy[key]);
- $("#modetitle").textContent=m+" session";
+ const editing=learn && run?.mode==="Learn";
+ $("#modetitle").textContent=editing?"Learn settings":m+" session";
+ $("#start-session").textContent=editing?"Apply changes":"Start session";
  $("#learn-scope").hidden=!learn;
  $("#count-label").style.display=learn?"none":"";
  $("#count").disabled=learn;
  $("#count").max=deck().cards.length;
  $("#count").value=Math.min(10,deck().cards.length);
- $("#weak-only").checked=false;
- $("#starred-only").checked=false;
+ $("#weak-only").checked=editing && run.scope==="weak";
+ $("#starred-only").checked=editing && run.scope==="starred";
  for(const input of formatInputs){
-  input.checked=preferences[m].includes(input.value);
+  input.checked=(editing?run.formats:preferences[m]).includes(input.value);
   input.disabled=learn && input.value==="Multiple choice";
  }
  $("#start-session").disabled=false;
@@ -304,6 +306,7 @@ function nextLearnQuestion(){
  return {idx,format:"Multiple choice",stage:"first"};
 }
 function scheduleLearnReview(ok){
+ if(run.allowed && !run.allowed.has(run.idx))return;
  let format,stage;
  if(ok && run.format==="Multiple choice" && run.formats.includes("Written")){
   format="Written";stage="recall";
@@ -321,16 +324,63 @@ $("#setup").onsubmit=e=>{
  if(!selected.length){alert("Choose at least one question format.");return;}
  const learn=mode==="Learn";
  const pool=sessionPool();
- if(!pool.length){updateScope();return;}
+ if(!pool.length && !(run?.mode==="Learn" && selectedScope()===run.scope)){updateScope();return;}
+ const oldGap=dispatchPolicy.writtenGap,oldInterval=dispatchPolicy.backlogInterval;
  if(learn)saveDispatchSettings();
  preferences[mode]=selected;
  if(learn)try{localStorage.setItem("recall-learn-formats",JSON.stringify(selected));}catch{}
+ if(learn && run?.mode==="Learn"){
+  applyLearnChanges(pool,selected,oldGap,oldInterval);
+  return;
+ }
  const order=prioritize(pool);
  const limit=learn?order.length:Number($("#count").value);
  startRound(order,selected,limit);
 };
+function selectedScope(){
+ return $("#weak-only").checked?"weak":$("#starred-only").checked?"starred":"all";
+}
+function applyLearnChanges(pool,formats,oldGap,oldInterval){
+ const scope=selectedScope();
+ const scopeChanged=scope!==run.scope;
+ const asked=run.order.slice(0,run.firstIndex);
+ let remaining=run.order.slice(run.firstIndex);
+ if(scopeChanged){
+  run.allowed=new Set(pool);
+  const seen=new Set(asked);
+  remaining=pool.filter(idx=>!seen.has(idx));
+  run.scope=scope;
+ }
+ if(scopeChanged || oldInterval!==dispatchPolicy.backlogInterval)remaining=prioritize(remaining);
+ run.order=asked.concat(remaining);
+ const enableWritten=formats.includes("Written") && !run.formats.includes("Written");
+ run.formats=formats;
+ run.reviews=run.reviews.filter(review=>(!run.allowed || run.allowed.has(review.idx)) &&
+  (review.stage!=="recall" || formats.includes("Written")));
+ for(const review of run.reviews){
+  if(review.stage==="recall")review.after+=dispatchPolicy.writtenGap-oldGap;
+  else review.format=formats.includes("Flashcard")?"Flashcard":"Multiple choice";
+ }
+ if(enableWritten){
+  const visited=new Set(run.graded?[]:[run.idx]);
+  for(let i=run.results.length-1;i>=0;i--){
+   const {idx,ok,format}=run.results[i];
+   if(visited.has(idx))continue;
+   visited.add(idx);
+   if(ok && format==="Multiple choice" && deck().cards[idx].level===2 && (!run.allowed || run.allowed.has(idx))){
+    run.reviews.push({idx,format:"Written",stage:"recall",after:i+1+dispatchPolicy.writtenGap});
+   }
+  }
+ }
+ run.limit=run.results.length+(run.graded?0:1)+remaining.length+run.reviews.length;
+ const shown=run.results.length+(run.graded?0:1);
+ $(".session-progress .eyebrow").textContent="Learn · "+shown+" of "+run.limit;
+ $(".session .meter i").style.width=100*(shown-1)/run.limit+"%";
+ if(run.graded)$("#next").textContent=run.results.length===run.limit?"View results":"Next question";
+ $("#settings").close();
+}
 function startRound(order,selected,limit){
- run={mode,formats:shuffle(selected),order,firstIndex:0,reviews:[],retried:new Set(),limit,results:[],graded:false};
+ run={mode,scope:selectedScope(),formats:shuffle(selected),order,firstIndex:0,reviews:[],retried:new Set(),limit,results:[],graded:false};
  $("#settings").close();next();
 }
 function choices(card){
@@ -346,14 +396,19 @@ function next(){
  run.idx=run.question.idx;run.format=run.question.format;run.graded=false;
  renderQuestion();
 }
+function masteryBadge(card){
+ const tier=masteryTier(card);
+ return '<small class="mastery-badge" data-level="'+tier+'">'+labels[tier]+'</small>';
+}
 function renderQuestion(){
  const n=run.results.length;
  const formatControl=run.mode==="Learn"?
   '<label class="question-type">Question type <select id="current-format">'+formats.map(f=>'<option'+(f===run.format?' selected':'')+'>'+f+'</option>').join("")+'</select></label>':
   '<p class="muted">'+run.format+'</p>';
  const c=deck().cards[run.idx];
- $("#app").innerHTML='<section class="session"><div class="row"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span><div class="session-tools">'+(run.mode==="Learn"?"":starControl("set",0,deck()))+starControl("card",run.idx,c)+'<button id="exit">Exit</button></div></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div>'+formatControl+'<h1 id="question-prompt" data-format="'+run.format+'" tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
+ $("#app").innerHTML='<section class="session"><div class="row"><div class="session-progress"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span>'+(run.mode==="Learn"?masteryBadge(c):"")+'</div><div class="session-tools">'+(run.mode==="Learn"?'<button type="button" id="learn-settings">Settings</button>':starControl("set",0,deck()))+starControl("card",run.idx,c)+'<button id="exit">Exit</button></div></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div>'+formatControl+'<h1 id="question-prompt" data-format="'+run.format+'" tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
  bindStars();
+ if(run.mode==="Learn")$("#learn-settings").onclick=()=>configure("Learn");
  if(run.mode==="Learn")$("#current-format").onchange=e=>{run.format=e.target.value;renderQuestion();};
  $("#exit").onclick=()=>{if(confirm("End this session and view your results?"))finish();};
  const box=$("#answer");
@@ -458,12 +513,16 @@ function markUnsure(result){
   card.reviewedAt=Math.max(Date.now(),card.reviewedAt+1);
   save();scheduleSync();
  }
- if(run?.mode==="Learn"){
+ if(run?.mode==="Learn" && run.formats.includes("Written") && (!run.allowed || run.allowed.has(result.idx))){
   run.reviews.push({idx:result.idx,format:"Written",stage:"recall",after:run.results.length+dispatchPolicy.writtenGap});
   run.limit++;
  }
 }
 function showLearnFeedback(result){
+ const badge=$(".session-progress .mastery-badge");
+ const tier=masteryTier(deck().cards[result.idx]);
+ badge.dataset.level=tier;
+ badge.textContent=labels[tier];
  const {ok,format,answer,idx}=result;
  const override=!ok && format==="Written" && Boolean(answer.trim());
  const needsCorrection=!ok && !result.copied;
