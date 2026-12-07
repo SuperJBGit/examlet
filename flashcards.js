@@ -10,8 +10,7 @@ function mountFlashcards(set) {
  panel.innerHTML = '<div class="row"><h2>Flashcards</h2><span id="flash-position"></span></div>'+
   '<button type="button" class="flip-card" id="flip-card"><small id="flash-side"></small><span id="flash-text"></span><span class="flip-hint">Flip card ↻</span></button>'+
   '<div class="flash-controls"><div><button id="flash-prev" aria-label="Previous flashcard">←</button><button id="flash-next" aria-label="Next flashcard">→</button></div>'+
-  '<div><button id="flash-miss"><span aria-hidden="true">×</span> Still learning</button><button id="flash-know"><span aria-hidden="true">✓</span> Got it</button></div></div>'+
-  '<label class="flash-setting"><input type="checkbox" id="flash-credit"> Count ratings toward Learn</label>'+
+  '<div id="flash-ratings"><button id="flash-miss"><span aria-hidden="true">×</span> Still learning</button><button id="flash-know"><span aria-hidden="true">✓</span> Got it</button></div></div>'+
   '<small id="flash-status" role="status"></small>';
  const credit = $("#flash-credit");
  credit.checked = countFlashcards;
@@ -26,6 +25,7 @@ function mountFlashcards(set) {
   $("#flash-text").textContent = state.back ? card.term : card.def;
   $("#flash-prev").disabled = state.index === 0;
   $("#flash-next").disabled = state.index === set.cards.length-1;
+  $("#flash-ratings").hidden = !state.back;
   $("#flash-miss").disabled = $("#flash-know").disabled = !state.back;
   $("#flash-status").textContent = state.ratings.size+" of "+set.cards.length+" rated"+
    (state.ratings.has(card.term) ? " · "+(state.ratings.get(card.term) ? "Got it" : "Still learning") : "");
@@ -44,7 +44,7 @@ function mountFlashcards(set) {
    card.level = known ? Math.max(2,card.level) : 1;
    card.flashcardCredit = known;
    save(); scheduleSync();
-   $(".panel").innerHTML = masterySummary(set);
+   $(".study-sidebar .panel").innerHTML = masterySummary(set);
    $("#set-mastery").textContent = setMasteryText(set);
    const badge = document.querySelectorAll(".card-meta small")[state.index];
    badge.textContent = labels[card.level];
