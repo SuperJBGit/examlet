@@ -251,8 +251,18 @@ function configure(m){
 }
 function prioritize(pool){
  const weights=[3,8,2,0.45], cards=deck().cards;
- return pool.map(i=>({i,key:-Math.log(1-Math.random())/weights[cards[i].level]}))
+ const weighted=pool.map(i=>({i,key:-Math.log(1-Math.random())/weights[cards[i].level]}))
   .sort((a,b)=>a.key-b.key).map(item=>item.i);
+ if(mode!=="Learn")return weighted;
+ const learning=weighted.filter(i=>cards[i].level===2)
+  .sort((a,b)=>(cards[a].reviewedAt||0)-(cards[b].reviewedAt||0));
+ if(!learning.length)return weighted;
+ const other=weighted.filter(i=>cards[i].level!==2);
+ let nextLearning=0,nextOther=0;
+ return weighted.map((_,slot)=>{
+  if(nextLearning<learning.length && (slot%3===0 || nextOther===other.length))return learning[nextLearning++];
+  return other[nextOther++];
+ });
 }
 const writtenGap=8;
 const retryGap=3;
