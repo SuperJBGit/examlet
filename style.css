@@ -64,10 +64,10 @@ footer{max-width:1120px;margin:auto;padding:0 28px 24px}footer a{font-size:14px;
 .picker-chevron{display:block;flex:none;color:var(--soft-ink)}#picker[open] .picker-chevron{transform:rotate(180deg)}
 #picker summary{gap:7px}
 .picker-chevron{position:relative;top:1px}
-.set-flashcards{margin:24px 0;color:var(--ink)}
+.set-flashcards{max-width:42rem;margin:32px auto;color:var(--ink)}
 .set-flashcards .row{margin-bottom:12px}
 #flash-position,#flash-status,#flash-side{color:var(--soft-ink)}
-.flip-card{width:100%;min-height:220px;padding:22px 24px 0;display:grid;gap:18px;grid-template-rows:auto 1fr auto;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:16px;overflow:hidden;box-shadow:0 4px 16px #231d4110}
+.flip-card{width:100%;min-height:clamp(230px,45vw,330px);padding:22px 24px 0;display:grid;gap:18px;grid-template-rows:auto 1fr auto;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:16px;overflow:hidden;box-shadow:0 4px 16px #231d4110}
 #flash-side{text-align:left;font-size:.85rem;font-weight:600}
 #flash-text{align-self:center;font-size:clamp(1.25rem,3vw,1.85rem);line-height:1.45;font-weight:550;white-space:pre-wrap;overflow-wrap:anywhere}
 .flip-hint{margin:0 -24px;padding:9px;background:var(--picked);color:var(--accent-ink);font-weight:600;font-size:.9rem}
@@ -75,7 +75,12 @@ footer{max-width:1120px;margin:auto;padding:0 28px 24px}footer a{font-size:14px;
 .flash-controls{justify-content:space-between;flex-wrap:wrap;margin:12px 0}
 .flash-controls button{min-height:44px;background:var(--sheet);color:var(--ink);border:1px solid var(--rule)}
 .flash-controls button:disabled{opacity:.5}
-#flash-know:enabled{background:var(--picked);color:var(--accent-ink)}
+#flash-miss:enabled{background:#fff1eb;color:#823818;border-color:#d7a28b}
+#flash-know:enabled{background:#e1f4e8;color:#195535;border-color:#84b697}
+[data-theme=dark] #flash-miss:enabled{background:#452e29;color:#ffc5ac;border-color:#93604e}
+[data-theme=dark] #flash-know:enabled{background:#213d33;color:#a9ebc2;border-color:#558570}
+.flash-controls button span{font-size:1.15em;line-height:1}
+@media(max-width:480px){.flash-controls{display:grid;justify-content:stretch}.flash-controls>div:first-child{justify-content:center}.flash-controls>div:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.flash-controls button{padding-inline:10px}}
 .flash-setting{cursor:pointer;width:fit-content;margin:16px 0 4px}
 .flash-setting input{margin:0}
 .star-toggle,.shelf-top .shelf-star{display:inline-grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:0;border-radius:10px;background:transparent;color:inherit;font-size:24px;line-height:1}

@@ -10,7 +10,7 @@ function mountFlashcards(set) {
  panel.innerHTML = '<div class="row"><h2>Flashcards</h2><span id="flash-position"></span></div>'+
   '<button type="button" class="flip-card" id="flip-card"><small id="flash-side"></small><span id="flash-text"></span><span class="flip-hint">Flip card ↻</span></button>'+
   '<div class="flash-controls"><div><button id="flash-prev" aria-label="Previous flashcard">←</button><button id="flash-next" aria-label="Next flashcard">→</button></div>'+
-  '<div><button id="flash-miss">Still learning</button><button id="flash-know">Got it</button></div></div>'+
+  '<div><button id="flash-miss"><span aria-hidden="true">×</span> Still learning</button><button id="flash-know"><span aria-hidden="true">✓</span> Got it</button></div></div>'+
   '<label class="flash-setting"><input type="checkbox" id="flash-credit"> Count ratings toward Learn</label>'+
   '<small id="flash-status" role="status"></small>';
  const credit = $("#flash-credit");
