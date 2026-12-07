@@ -60,8 +60,8 @@ $("#library-file").onchange=async event=>{
  }catch(error){$("#library-status").textContent=error instanceof SyntaxError?"Choose a valid Examlet library file.":error.message;}
  event.target.value="";
 };
-// This public web client ID is filled after the project's Google Auth registration.
-const googleClientId="";
+// Public browser client registered for the Examlet Pages origin.
+const googleClientId="3967542683-gp7opcp5fi59u35ejavjc89iaa0v2tav.apps.googleusercontent.com";
 const driveScope="https://www.googleapis.com/auth/drive.appdata";
 const driveBase="https://www.googleapis.com/drive/v3/files";
 const uploadBase="https://www.googleapis.com/upload/drive/v3/files";
@@ -142,4 +142,4 @@ async function syncGoogle(current){
  if(JSON.stringify(updated)!==JSON.stringify(latest))applyLibrary(updated);
  syncMessage("Google Drive synced at "+new Date().toLocaleTimeString());$("#sync-open").textContent="Synced";
 }
-prepareGoogle();
+$("#sync-open").addEventListener("click",prepareGoogle,{once:true});
