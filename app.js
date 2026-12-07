@@ -113,8 +113,14 @@ try {
  const stored = JSON.parse(localStorage.getItem("recall-learn-formats"));
  if(Array.isArray(stored)) preferences.Learn = formats.filter(f=>f==="Multiple choice" || stored.includes(f));
 } catch {}
+function eligibleLearnCards(cards,indices){
+ if(indices.some(i=>cards[i].level===0))return indices.filter(i=>cards[i].level!==3);
+ return indices;
+}
 function sessionPool(){
- return deck().cards.flatMap((card,i)=>(!$("#starred-only").checked || card.starred) && (mode!=="Learn" || !$("#weak-only").checked || card.level===1) ? [i] : []);
+ const cards=deck().cards;
+ const indices=cards.flatMap((card,i)=>(!$("#starred-only").checked || card.starred) && (mode!=="Learn" || !$("#weak-only").checked || card.level===1) ? [i] : []);
+ return mode==="Learn"?eligibleLearnCards(cards,indices):indices;
 }
 function updateScope(){
  const count=sessionPool().length;
@@ -123,7 +129,7 @@ function updateScope(){
   $("#count").value=Math.min(Number($("#count").value)||1,Math.max(1,count));
  }
  $("#scope-summary").textContent=count
-  ? count+" "+(count===1?"card":"cards")+" available."+(mode==="Learn"?" Start with multiple choice. Enable Written for a delayed recall check.":"")
+  ? count+" "+(count===1?"card":"cards")+" available."+(mode==="Learn"?" Start with multiple choice. Mastered cards sit out while unseen cards remain in this selection.":"")
   : "No cards match. Change the filters or star a card in your set.";
  $("#start-session").disabled=!count;
 }
