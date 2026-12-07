@@ -26,7 +26,8 @@ else if(!db.sets.some(s=>s.id===publicSet.id) && !(db.deletedIds||[]).includes(p
 }
 const labels=["Unseen","Needs practice","Learning","Mastered","Repeat errors"];
 function masteryTier(card){
- return card.level===1 && card.missStreak>=2 ? 4 : card.level;
+ const repeats=card.missStreak>=2 && (card.attempts<10 || card.thirdConsecutiveMiss===true);
+ return card.level===1 && repeats ? 4 : card.level;
 }
 const formats=["Multiple choice","Written","Flashcard"];
 let mode, run;
@@ -409,6 +410,10 @@ function celebrate(target){
  target.append(burst);
  setTimeout(()=>burst.remove(),1200);
 }
+function recordRecallOutcome(card,correct){
+ card.thirdConsecutiveMiss=!correct && card.missStreak>=2;
+ card.missStreak=correct?0:Math.min(2,(card.missStreak||0)+1);
+}
 function grade(ok,answer){
  if(run.graded)return;
  run.graded=true;
@@ -419,8 +424,7 @@ function grade(ok,answer){
  }
  recordAttempt(card);
  if(run.mode==="Learn")card.flashcardCredit=false;
- if(ok)card.missStreak=0;
- else if(run.format!=="Flashcard")card.missStreak=Math.min(2,(card.missStreak||0)+1);
+ if(ok || run.format!=="Flashcard")recordRecallOutcome(card,ok);
  card.level=ok?correctLevel:1;
  const result={idx:run.idx,format:run.format,ok,answer,correctLevel,reviewedAt:card.reviewedAt};
  if(run.mode==="Learn"){
@@ -439,7 +443,7 @@ function markWrittenCorrect(result){
  const card=deck().cards[result.idx];
  if(card.reviewedAt===result.reviewedAt){
   card.level=result.correctLevel;
-  card.missStreak=0;
+  recordRecallOutcome(card,true);
   card.reviewedAt=Math.max(Date.now(),card.reviewedAt+1);
   result.reviewedAt=card.reviewedAt;
   save();scheduleSync();

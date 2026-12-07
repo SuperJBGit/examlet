@@ -30,6 +30,7 @@ function mergeSets(local, incoming) {
    if(remoteStamp>localStamp || (remoteStamp===localStamp && remote.attempts>card.attempts)){
     card.level=remote.level;card.flashcardCredit=remote.flashcardCredit===true;
     card.missStreak=remote.missStreak||0;
+    card.thirdConsecutiveMiss=remote.thirdConsecutiveMiss===true;
    }
    card.reviewedAt=Math.max(localStamp,remoteStamp);
    card.legacyAttempts=Math.max(card.legacyAttempts??card.attempts??0,remote.legacyAttempts??remote.attempts??0);

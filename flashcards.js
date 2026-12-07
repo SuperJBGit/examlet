@@ -104,7 +104,7 @@ function mountFlashcards(set) {
   if (countFlashcards) {
    recordAttempt(card);
    card.level = known ? Math.max(2,card.level) : 1;
-   if(known)card.missStreak=0;
+   if(known)recordRecallOutcome(card,true);
    card.flashcardCredit = known;
    save(); scheduleSync();
    $(".study-sidebar .panel").innerHTML = masterySummary(set);
