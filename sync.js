@@ -27,7 +27,9 @@ function mergeSets(local, incoming) {
    if(!card){set.cards.push(structuredClone(remote));continue;}
    mergeStar(card,remote);
    const localStamp=card.reviewedAt||0, remoteStamp=remote.reviewedAt||0;
-   if(remoteStamp>localStamp || (remoteStamp===localStamp && remote.attempts>card.attempts))card.level=remote.level;
+   if(remoteStamp>localStamp || (remoteStamp===localStamp && remote.attempts>card.attempts)){
+    card.level=remote.level;card.flashcardCredit=remote.flashcardCredit===true;
+   }
    card.reviewedAt=Math.max(localStamp,remoteStamp);
    card.legacyAttempts=Math.max(card.legacyAttempts??card.attempts??0,remote.legacyAttempts??remote.attempts??0);
    card.byDevice??={};

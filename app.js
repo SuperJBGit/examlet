@@ -30,8 +30,13 @@ let mode, run;
 const save=()=>{try{localStorage.setItem("recall-studio-v1",JSON.stringify(db));}catch{$("#notice").textContent="Browser storage is unavailable. Progress will last for this visit."; }};
 const deck=()=>db.sets.find(s=>s.id===db.selected) || db.sets[0];
 const shuffle = a => { const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b; };
+function markIcon(kind,active){
+ if(kind==="set")return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z" fill="'+(active?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+ return active?"★":"☆";
+}
 function starControl(kind,index,item){
- return '<button type="button" class="star-toggle" data-kind="'+kind+'" data-index="'+index+'" aria-pressed="'+Boolean(item.starred)+'">'+(item.starred?'★':'☆')+' '+(kind==='set'?'Set':'Card')+'</button>';
+ const label=kind==="set"?"Bookmark set":"Star card";
+ return '<button type="button" class="star-toggle" data-kind="'+kind+'" data-index="'+index+'" aria-label="'+label+'" title="'+label+'" aria-pressed="'+Boolean(item.starred)+'">'+markIcon(kind,item.starred)+'</button>';
 }
 function bindStars(){
  document.querySelectorAll(".star-toggle").forEach(button=>button.onclick=()=>{
@@ -39,7 +44,7 @@ function bindStars(){
   const item=isSet?deck():deck().cards[Number(button.dataset.index)];
   toggleStar(item);
   button.setAttribute("aria-pressed",String(item.starred));
-  button.textContent=(item.starred?"★ ":"☆ ")+(isSet?"Set":"Card");
+  button.innerHTML=markIcon(button.dataset.kind,item.starred);
   if(isSet && $("#picker-items"))$("#picker-items").innerHTML=setOptions(deck());
  });
 }
@@ -51,7 +56,7 @@ function openSet(id){
 }
 function sortedSets(){return [...db.sets].sort((a,b)=>Number(!!b.starred)-Number(!!a.starred));}
 function setOptions(current){
- return sortedSets().map(set=>'<a href="'+setPath(set.id)+'" class="picker-item" data-open="'+esc(set.id)+'" '+(set.id===current.id?'aria-current="true"':'')+'><span class="mini-cover" aria-hidden="true">▤</span><span><strong>'+esc(set.title)+'</strong><small>'+set.cards.length+' cards'+(set.starred?' · Starred':'')+'</small></span>'+(set.id===current.id?'<b aria-hidden="true">✓</b>':'')+'</a>').join("");
+ return sortedSets().map(set=>'<a href="'+setPath(set.id)+'" class="picker-item" data-open="'+esc(set.id)+'" '+(set.id===current.id?'aria-current="true"':'')+'><span class="mini-cover" aria-hidden="true">▤</span><span><strong>'+esc(set.title)+'</strong><small>'+set.cards.length+' cards'+(set.starred?' · Bookmarked':'')+'</small></span>'+(set.id===current.id?'<b aria-hidden="true">✓</b>':'')+'</a>').join("");
 }
 function bindSetLinks(container){
  container.onclick=e=>{
@@ -63,7 +68,7 @@ function library(){
  run=null;
  const sets=sortedSets(), total=sets.reduce((sum,set)=>sum+set.cards.length,0);
  const featured=deck(), fresh=sets.length===1 && featured?.id===publicSet.id && !featured.cards.some(c=>c.attempts);
- $("#app").innerHTML='<section id="library-home"><div class="library-banner"><div class="library-intro"><h1>Your study library</h1><p>'+sets.length+' study '+(sets.length===1?'set':'sets')+' · '+total+' cards</p><div class="actions">'+(featured?'<button class="primary" id="resume-set">'+(fresh?'Try 3 arcade cards':'Open last set')+'</button>':'')+'<button id="library-create">Create a set</button></div></div><div class="folio" aria-hidden="true"><i></i><i></i><i><b>✦</b></i></div></div><div class="library-heading"><h2>My sets</h2><div class="library-filters"><input id="set-search" type="search" aria-label="Find a study set" placeholder="Find a set…"><button id="star-filter" aria-pressed="false">☆ Starred</button></div></div><div class="shelf" id="shelf"></div></section>';
+ $("#app").innerHTML='<section id="library-home"><div class="library-banner"><div class="library-intro"><h1>Your study library</h1><p>'+sets.length+' study '+(sets.length===1?'set':'sets')+' · '+total+' cards</p><div class="actions">'+(featured?'<button class="primary" id="resume-set">'+(fresh?'Try 3 arcade cards':'Open last set')+'</button>':'')+'<button id="library-create">Create a set</button></div></div><div class="folio" aria-hidden="true"><i></i><i></i><i><b>✦</b></i></div></div><div class="library-heading"><h2>My sets</h2><div class="library-filters"><input id="set-search" type="search" aria-label="Find a study set" placeholder="Find a set…"><button id="star-filter" aria-pressed="false">'+markIcon("set",false)+' Bookmarked</button></div></div><div class="shelf" id="shelf"></div></section>';
  const shelf=$("#shelf");
  function showSets(){
   const query=normalize($("#set-search").value);
@@ -72,8 +77,8 @@ function library(){
   shelf.innerHTML=visible.map(set=>{
    const mastered=set.cards.filter(c=>c.level===3).length;
    const tint=Array.from(set.id).reduce((n,c)=>n+c.charCodeAt(0),0)%4;
-   return '<article class="shelf-card tint-'+tint+'"><div class="shelf-top"><span class="book-icon" aria-hidden="true">▤</span><button class="shelf-star" data-star="'+esc(set.id)+'" aria-label="'+(set.starred?'Unstar ':'Star ')+esc(set.title)+'" aria-pressed="'+!!set.starred+'">'+(set.starred?'★':'☆')+'</button></div><a data-open="'+esc(set.id)+'" href="'+setPath(set.id)+'">'+esc(set.title)+'</a><p>'+set.cards.length+' cards</p><div class="shelf-meter"><i style="width:'+100*mastered/set.cards.length+'%"></i></div><div class="shelf-footer"><small>'+mastered+' mastered</small><button type="button" data-remove="'+esc(set.id)+'" aria-label="Remove '+esc(set.title)+' from My sets">Remove</button></div></article>';
-  }).join("") || '<p class="muted">'+(!db.sets.length?'Create your first set to start studying.':starred?'No starred sets match. Star a set in your library to find it here.':'No sets match your search.')+'</p>';
+   return '<article class="shelf-card tint-'+tint+'"><div class="shelf-top"><span class="book-icon" aria-hidden="true">▤</span><button class="shelf-star" data-star="'+esc(set.id)+'" aria-label="Bookmark '+esc(set.title)+'" aria-pressed="'+!!set.starred+'">'+markIcon("set",set.starred)+'</button></div><a data-open="'+esc(set.id)+'" href="'+setPath(set.id)+'">'+esc(set.title)+'</a><p>'+set.cards.length+' cards</p><div class="shelf-meter"><i style="width:'+100*mastered/set.cards.length+'%"></i></div><div class="shelf-footer"><small>'+mastered+' mastered</small><button type="button" data-remove="'+esc(set.id)+'" aria-label="Remove '+esc(set.title)+' from My sets">Remove</button></div></article>';
+  }).join("") || '<p class="muted">'+(!db.sets.length?'Create your first set to start studying.':starred?'No bookmarked sets match.':'No sets match your search.')+'</p>';
   shelf.querySelectorAll("[data-remove]").forEach(button=>button.onclick=()=>confirmDeletion(button.dataset.remove,library));
   shelf.querySelectorAll("[data-star]").forEach(button=>button.onclick=()=>{
    const set=db.sets.find(s=>s.id===button.dataset.star);toggleStar(set);showSets();
@@ -109,6 +114,10 @@ document.addEventListener("keydown",e=>{
  const picker=$("#picker");
  if(e.key==="Escape" && picker?.open){picker.open=false;picker.querySelector("summary").focus();}
 });
+function masterySummary(d){
+ const counts=labels.map((_,i)=>d.cards.filter(c=>c.level===i).length);
+ return '<h2>Your mastery</h2><p class="mastery-total"><strong>'+counts[3]+'</strong> of '+d.cards.length+' cards mastered</p><div class="meter mastery-bar" aria-hidden="true">'+counts.map((count,i)=>count?'<span class="s'+i+'" style="flex:'+count+'"></span>':'').reverse().join("")+'</div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("");
+}
 function home(){
  run=null;
  const d=deck();
@@ -117,9 +126,10 @@ function home(){
   $("#empty-create").onclick=()=>$("#new").click();
   return;
  }
- const counts=labels.map((_,i)=>d.cards.filter(c=>c.level===i).length);
- $("#app").innerHTML='<nav class="set-nav" aria-label="Study set navigation"><a href="./" data-library>Library</a><span aria-hidden="true">/</span><span>Study set</span><details id="picker"><summary>Switch set <svg class="picker-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="picker-panel"><div class="picker-title">Your library</div><div id="picker-items">'+setOptions(d)+'</div></div></details></nav><section class="hero"><div class="copy"><div class="row hero-label"><div class="eyebrow">Study set</div>'+starControl("set",0,d)+'</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><p class="mastery-total"><strong>'+counts[3]+'</strong> of '+d.cards.length+' cards mastered</p><div class="meter mastery-bar" aria-hidden="true">'+counts.map((count,i)=>count?'<span class="s'+i+'" style="flex:'+count+'"></span>':'').reverse().join("")+'</div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small>'+labels[c.level]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
+
+ $("#app").innerHTML='<nav class="set-nav" aria-label="Study set navigation"><a href="./" data-library>Library</a><span aria-hidden="true">/</span><span>Study set</span><details id="picker"><summary>Switch set <svg class="picker-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="picker-panel"><div class="picker-title">Your library</div><div id="picker-items">'+setOptions(d)+'</div></div></details></nav><section class="hero"><div class="copy"><div class="row hero-label"><div class="eyebrow">Study set</div>'+starControl("set",0,d)+'</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><section class="set-flashcards" id="set-flashcards" aria-label="Flashcards"></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel">'+masterySummary(d)+'</aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small>'+labels[c.level]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
  bindStars();
+ mountFlashcards(d);
  const firstVisit=d.id===publicSet.id && !db.sets.some(s=>s.id!==publicSet.id && s.id!=="engineering") && !d.cards.some(card=>card.attempts);
  if(firstVisit){
   $(".hero .eyebrow").textContent="Welcome to Examlet";
@@ -242,7 +252,9 @@ function nextLearnQuestion(){
      ((review.idx===previous)===(current.idx===previous) && review.after<current.after))best=i;
  }
  if(best>=0)return run.reviews.splice(best,1)[0];
- return {idx:run.order[run.firstIndex++],format:"Multiple choice",stage:"first"};
+ const idx=run.order[run.firstIndex++];
+ if(deck().cards[idx].flashcardCredit && run.formats.includes("Written"))return {idx,format:"Written",stage:"recall"};
+ return {idx,format:"Multiple choice",stage:"first"};
 }
 function scheduleLearnReview(ok){
  let format,stage;
@@ -292,7 +304,7 @@ function renderQuestion(){
   '<label class="question-type">Question type <select id="current-format">'+formats.map(f=>'<option'+(f===run.format?' selected':'')+'>'+f+'</option>').join("")+'</select></label>':
   '<p class="muted">'+run.format+'</p>';
  const c=deck().cards[run.idx];
- $("#app").innerHTML='<section class="session"><div class="row"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span><div class="session-tools">'+starControl("set",0,deck())+starControl("card",run.idx,c)+'<button id="exit">Exit</button></div></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div>'+formatControl+'<h1 id="question-prompt" tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
+ $("#app").innerHTML='<section class="session"><div class="row"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span><div class="session-tools">'+(run.mode==="Learn"?"":starControl("set",0,deck()))+starControl("card",run.idx,c)+'<button id="exit">Exit</button></div></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div>'+formatControl+'<h1 id="question-prompt" tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
  bindStars();
  if(run.mode==="Learn")$("#current-format").onchange=e=>{run.format=e.target.value;renderQuestion();};
  $("#exit").onclick=()=>{if(confirm("End this session and view your results?"))finish();};
@@ -356,6 +368,7 @@ function grade(ok,answer){
  const card=deck().cards[run.idx];
  const correctLevel=card.level>=2?3:2;
  recordAttempt(card);
+ if(run.mode==="Learn")card.flashcardCredit=false;
  card.level=ok?correctLevel:1;
  const result={idx:run.idx,format:run.format,ok,answer,correctLevel,reviewedAt:card.reviewedAt};
  if(run.mode==="Learn"){

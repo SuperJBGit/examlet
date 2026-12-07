@@ -62,3 +62,24 @@ footer{max-width:1120px;margin:auto;padding:0 28px 24px}footer a{font-size:14px;
 
 .mastery-bar{display:flex}.mastery-bar .s0{background:#cac6d3}
 .picker-chevron{display:block;flex:none;color:var(--soft-ink)}#picker[open] .picker-chevron{transform:rotate(180deg)}
+#picker summary{gap:7px}
+.picker-chevron{position:relative;top:1px}
+.set-flashcards{margin:24px 0;color:var(--ink)}
+.set-flashcards .row{margin-bottom:12px}
+#flash-position,#flash-status,#flash-side{color:var(--soft-ink)}
+.flip-card{width:100%;min-height:220px;padding:22px 24px 0;display:grid;gap:18px;grid-template-rows:auto 1fr auto;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:16px;overflow:hidden;box-shadow:0 4px 16px #231d4110}
+#flash-side{text-align:left;font-size:.85rem;font-weight:600}
+#flash-text{align-self:center;font-size:clamp(1.25rem,3vw,1.85rem);line-height:1.45;font-weight:550;white-space:pre-wrap;overflow-wrap:anywhere}
+.flip-hint{margin:0 -24px;padding:9px;background:var(--picked);color:var(--accent-ink);font-weight:600;font-size:.9rem}
+.flash-controls,.flash-controls>div,.flash-setting{display:flex;align-items:center;gap:8px}
+.flash-controls{justify-content:space-between;flex-wrap:wrap;margin:12px 0}
+.flash-controls button{min-height:44px;background:var(--sheet);color:var(--ink);border:1px solid var(--rule)}
+.flash-controls button:disabled{opacity:.5}
+#flash-know:enabled{background:var(--picked);color:var(--accent-ink)}
+.flash-setting{cursor:pointer;width:fit-content;margin:16px 0 4px}
+.flash-setting input{margin:0}
+.star-toggle,.shelf-top .shelf-star{display:inline-grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:0;border-radius:10px;background:transparent;color:inherit;font-size:24px;line-height:1}
+.star-toggle[aria-pressed=true],.shelf-star[aria-pressed=true]{color:var(--accent-ink);background:var(--picked)}
+.star-toggle:hover,.shelf-star:hover{background:var(--picked);color:var(--accent-ink)}
+#star-filter{display:inline-flex;gap:6px;align-items:center}
+#star-filter[aria-pressed=true] path{fill:currentColor}
