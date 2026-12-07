@@ -26,7 +26,7 @@ else if(!db.sets.some(s=>s.id===publicSet.id) && !(db.deletedIds||[]).includes(p
 }
 const labels=["Unseen","Needs practice","Learning","Mastered","Repeat errors"];
 function masteryTier(card){
- const repeats=card.missStreak>=2 && (card.attempts<10 || card.thirdConsecutiveMiss===true);
+ const repeats=card.missStreak>=2 && (card.attempts<6 || card.thirdConsecutiveMiss===true);
  return card.level===1 && repeats ? 4 : card.level;
 }
 const formats=["Multiple choice","Written","Flashcard"];
