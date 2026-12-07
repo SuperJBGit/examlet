@@ -35,3 +35,4 @@
 @media(max-width:450px){.bar{gap:5px;padding:0 10px}.hero:has(.hero-actions) .art{display:none}.hero:has(.hero-actions) .copy{max-width:100%}.hero-actions button{flex:auto}.brand{font-size:18px}}
 @media(prefers-reduced-motion:reduce){.mode{transition:none}}
 footer{max-width:1120px;margin:auto;padding:0 28px 24px}footer a{font-size:14px;color:inherit}
+#copy-form{border-top:1px solid currentColor;margin-top:18px;padding-top:4px}#copy-form label{margin:12px 0}#copy-status{display:block;margin-top:8px}.copy-done{font-weight:650}button:disabled{opacity:.6;cursor:default}

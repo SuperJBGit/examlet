@@ -183,7 +183,7 @@ function renderQuestion(){
    box.append(button);
   });
  }
- if(run.format==="Written"){box.innerHTML='<form><label>Your term<input aria-describedby="question-prompt" autocomplete="off" required maxlength="500"></label><button class="primary">Submit answer</button></form>';box.firstChild.onsubmit=e=>{e.preventDefault();const v=box.querySelector("input").value;if(v.trim())grade(normalize(v)===normalize(c.term),v);};}
+ if(run.format==="Written"){box.innerHTML='<form><label>Your term<input aria-describedby="question-prompt" autocomplete="off" placeholder="Type a term, or leave blank to pass"></label><button class="primary">Submit answer</button></form>';box.firstChild.onsubmit=e=>{e.preventDefault();const v=box.querySelector("input").value;grade(Boolean(v.trim()) && normalize(v)===normalize(c.term),v.trim());};}
  if(run.format==="Flashcard"){box.innerHTML='<p class="muted">Recall the term before revealing it.</p><button class="flip">Reveal term</button>';box.querySelector("button").onclick=()=>{box.innerHTML='<h2>'+esc(c.term)+'</h2><p>Did you recall the term?</p><div class="actions"><button id="miss">Still learning</button><button class="primary" id="know">Got it</button></div>';$("#miss").onclick=()=>grade(false,"Still learning");$("#know").onclick=()=>grade(true,"Got it");};}
  const focusTarget=run.format==="Written"?box.querySelector("input"):$(".session h1");
  focusTarget.focus();
@@ -199,7 +199,7 @@ function handleStudyKey(event){
   if(event.key===" " && focusedControl && focusedControl.id!=="next")return;
   action=$("#next");
  }
- if(!action)return;
+ if(!action || action.disabled)return;
  event.preventDefault();
  if(!event.repeat)action.click();
 }
@@ -270,11 +270,14 @@ function markUnsure(result){
 }
 function showLearnFeedback(result){
  const {ok,format,answer,idx}=result;
- const override=!ok && format==="Written";
+ const override=!ok && format==="Written" && Boolean(answer.trim());
+ const needsCorrection=!ok && !result.copied;
  $("#answer").innerHTML="";
  $("#response").innerHTML='<div class="feedback '+(ok?'right':'wrong')+'">'+feedbackHeading(ok)+'<p>'+(ok?'':'Correct answer: ')+esc(deck().cards[idx].term)+'</p>'+
   (ok && format==="Written"?(result.unsure?'<p>Written review queued.</p>':'<button id="unsure" title="Practice this written question again">Unsure · practice again</button>'):'')+
-  (override?'<p>Your answer: '+esc(answer)+'</p><button id="override-grade">Mark my answer correct</button>':'')+
+  (format==="Written" && !ok?'<p>Your answer: '+(answer?esc(answer):'No answer')+'</p>':'')+
+  (override?'<button id="override-grade">Mark my answer correct</button>':'')+
+  (needsCorrection?'<form id="copy-form"><label>Type the correct term to continue<input id="copy-input" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button>Check term</button><span id="copy-status" role="status"></span></form>':result.copied && !ok?'<p class="copy-done">✓ Correction practiced</p>':'')+
   '</div><button class="primary" id="next" aria-keyshortcuts="Space ArrowRight">'+(run.results.length===run.limit?'View results':'Next question')+'</button> <small class="muted">Space or →</small>';
  if(ok && format==="Written" && !result.unsure)$("#unsure").onclick=()=>{
   markUnsure(result);
@@ -286,12 +289,23 @@ function showLearnFeedback(result){
   if(retry>=0){run.reviews.splice(retry,1);run.limit--;run.retried.delete(idx);}
   showLearnFeedback(result);
  };
- $("#next").onclick=next;$("#next").focus();
+ $("#next").onclick=next;
+ $("#next").disabled=needsCorrection;
+ if(needsCorrection){
+  const field=$("#copy-input");field.focus();
+  $("#copy-form").onsubmit=event=>{
+   event.preventDefault();
+   if(!field.value.trim() || normalize(field.value)!==normalize(deck().cards[idx].term)){
+    $("#copy-status").textContent=" Check the term shown above and try again.";field.focus();return;
+   }
+   result.copied=true;showLearnFeedback(result);
+  };
+ }else $("#next").focus();
  if(ok && !result.unsure)celebrate($("#response .feedback"));
 }
 function finish(r=run, refresh=false){
  const correct=r.results.filter(x=>x.ok).length;
- $("#app").innerHTML='<section class="session"><div class="eyebrow">'+r.mode+' results</div><h1>'+correct+' of '+r.results.length+' correct</h1><p class="muted">'+(r.results.length?'Your mastery has been updated. Missed cards receive more practice in future sessions.':'No questions answered.')+'</p>'+r.results.map((x,i)=>{const c=deck().cards[x.idx];return '<div class="feedback '+(x.ok?'right':'wrong')+'">'+feedbackHeading(x.ok)+' · '+esc(c.term)+'<p>'+esc(c.def)+'</p><small>'+x.format+' · Your answer: '+esc(x.answer)+'</small>'+(x.unsure?'<p>Marked unsure</p>':r.mode==="Test" && x.ok && x.format==="Written"?'<p><button data-unsure="'+i+'">Unsure · mark for practice</button></p>':'')+(r.mode==="Test" && !x.ok && x.format==="Written"?'<p><button data-override="'+i+'">Mark my answer correct</button></p>':'')+'</div>';}).join("")+'<button class="primary" id="back">Back to study set</button></section>';run=null;$("#back").onclick=home;if(!refresh)window.scrollTo(0,0);
+ $("#app").innerHTML='<section class="session"><div class="eyebrow">'+r.mode+' results</div><h1>'+correct+' of '+r.results.length+' correct</h1><p class="muted">'+(r.results.length?'Your mastery has been updated. Missed cards receive more practice in future sessions.':'No questions answered.')+'</p>'+r.results.map((x,i)=>{const c=deck().cards[x.idx];return '<div class="feedback '+(x.ok?'right':'wrong')+'">'+feedbackHeading(x.ok)+' · '+esc(c.term)+'<p>'+esc(c.def)+'</p><small>'+x.format+' · Your answer: '+(x.answer?esc(x.answer):'No answer')+'</small>'+(x.unsure?'<p>Marked unsure</p>':r.mode==="Test" && x.ok && x.format==="Written"?'<p><button data-unsure="'+i+'">Unsure · mark for practice</button></p>':'')+(r.mode==="Test" && !x.ok && x.format==="Written" && Boolean(x.answer.trim())?'<p><button data-override="'+i+'">Mark my answer correct</button></p>':'')+'</div>';}).join("")+'<button class="primary" id="back">Back to study set</button></section>';run=null;$("#back").onclick=home;if(!refresh)window.scrollTo(0,0);
  document.querySelectorAll("[data-unsure]").forEach(button=>button.onclick=()=>{
   markUnsure(r.results[Number(button.dataset.unsure)]);
   finish(r,true);
