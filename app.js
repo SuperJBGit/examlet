@@ -42,7 +42,7 @@ function confirmDeletion(id){
  const set=db.sets.find(item=>item.id===id);
  if(!set){home();return;}
  const attempts=set.cards.reduce((sum,card)=>sum+(card.attempts||0),0);
- $("#app").innerHTML='<section class="session" id="delete-page"><h1>Are you sure?</h1><p>Delete <strong>'+esc(set.title)+'</strong> and its study progress?</p><p>'+set.cards.length+' cards · '+attempts+' recorded answers</p><p>Sync will also remove this set from your connected devices. This cannot be undone in Recall Studio.</p><div class="actions"><button id="keep-set">Keep set</button><button class="danger" id="confirm-delete">Delete set</button></div></section>';
+ $("#app").innerHTML='<section class="session" id="delete-page"><h1>Are you sure?</h1><p>Delete <strong>'+esc(set.title)+'</strong> and its study progress?</p><p>'+set.cards.length+' cards · '+attempts+' recorded answers</p><p>Sync will also remove this set from your connected devices. This cannot be undone in Examlet.</p><div class="actions"><button id="keep-set">Keep set</button><button class="danger" id="confirm-delete">Delete set</button></div></section>';
  $("#keep-set").onclick=home;
  $("#keep-set").focus();
  $("#confirm-delete").onclick=()=>{

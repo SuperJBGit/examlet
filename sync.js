@@ -61,7 +61,7 @@ async function syncNow(){
    const deletedIds=[...new Set([...(db.deletedIds||[]),...(data.deletedIds||[])])].sort();
    const merged=mergeSets(db.sets,data.sets).filter(set=>!deletedIds.includes(set.id));
    if(JSON.stringify(data.sets)!==JSON.stringify(merged) || JSON.stringify(data.deletedIds||[])!==JSON.stringify(deletedIds)){
-    const write=await request(fileUrl,{method:"PUT",body:JSON.stringify({message:"Sync Recall Studio study progress",content:encodeSets(merged,deletedIds),...(file?{sha:file.sha}:{})})});
+    const write=await request(fileUrl,{method:"PUT",body:JSON.stringify({message:"Sync Examlet study progress",content:encodeSets(merged,deletedIds),...(file?{sha:file.sha}:{})})});
     if(write.status===409 || (!file && write.status===422))continue;
     if(!write.ok)throw Error("Sync could not save. Check the token’s Contents write permission and repository rules.");
    }
