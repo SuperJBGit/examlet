@@ -286,17 +286,14 @@ function prioritize(pool){
 function nextLearnQuestion(){
  const answered=run.results.length;
  const hasNew=run.firstIndex<run.order.length;
- const remainingNew=run.order.length-run.firstIndex;
- const previous=run.results.at(-1)?.idx;
- let best=-1;
- for(const [i,review] of run.reviews.entries()){
-  // Keep enough questions in reserve to space the final written reviews.
-  if(hasNew && (review.after>answered || (review.stage==="recall" && remainingNew+run.reviews.length<=dispatchPolicy.writtenGap+1)))continue;
-  const current=run.reviews[best];
-  if(!current || (review.idx!==previous && current.idx===previous) ||
-     ((review.idx===previous)===(current.idx===previous) && review.after<current.after))best=i;
+ // A due written follow-up takes its turn before retries or first appearances.
+ let nextReview=run.reviews.findIndex(review=>review.stage==="recall" && review.after<=answered);
+ if(nextReview<0)nextReview=run.reviews.findIndex(review=>review.after<=answered);
+ if(nextReview<0 && !hasNew && run.reviews.length){
+  // Only pending reviews remain. Use the earliest one instead of adding filler.
+  nextReview=run.reviews.reduce((best,review,i)=>review.after<run.reviews[best].after?i:best,0);
  }
- if(best>=0)return run.reviews.splice(best,1)[0];
+ if(nextReview>=0)return run.reviews.splice(nextReview,1)[0];
  const idx=run.order[run.firstIndex++];
  const card=deck().cards[idx];
  if((card.level===2 || (card.level===3 && card.flashcardCredit)) && run.formats.includes("Written"))return {idx,format:"Written",stage:"recall"};
@@ -304,7 +301,7 @@ function nextLearnQuestion(){
 }
 function scheduleLearnReview(ok){
  let format,stage;
- if(ok && run.format==="Multiple choice" && run.question.stage!=="recall" && run.formats.includes("Written")){
+ if(ok && run.format==="Multiple choice" && run.formats.includes("Written")){
   format="Written";stage="recall";
  }else if(!ok && run.question.stage!=="retry" && !run.retried.has(run.idx)){
   format=run.formats.includes("Flashcard")?"Flashcard":"Multiple choice";
