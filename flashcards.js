@@ -45,7 +45,10 @@ function mountFlashcards(set) {
    card.flashcardCredit = known;
    save(); scheduleSync();
    $(".panel").innerHTML = masterySummary(set);
-   document.querySelectorAll(".card-meta small")[state.index].textContent = labels[card.level];
+   $("#set-mastery").textContent = setMasteryText(set);
+   const badge = document.querySelectorAll(".card-meta small")[state.index];
+   badge.textContent = labels[card.level];
+   badge.dataset.level = card.level;
   }
   if(state.index < set.cards.length-1) move(state.index+1);
   else {draw(); $("#flip-card").focus({preventScroll:true});}
