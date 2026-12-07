@@ -238,7 +238,22 @@ function markWrittenCorrect(result){
  if(card.reviewedAt===result.reviewedAt){
   card.level=result.correctLevel;
   card.reviewedAt=Math.max(Date.now(),card.reviewedAt+1);
+  result.reviewedAt=card.reviewedAt;
   save();scheduleSync();
+ }
+}
+function markUnsure(result){
+ if(result.unsure || !result.ok || result.format!=="Written")return;
+ result.unsure=true;
+ const card=deck().cards[result.idx];
+ if(card.reviewedAt===result.reviewedAt){
+  card.level=1;
+  card.reviewedAt=Math.max(Date.now(),card.reviewedAt+1);
+  save();scheduleSync();
+ }
+ if(run?.mode==="Learn"){
+  run.reviews.push({idx:result.idx,format:"Written",stage:"recall",after:run.results.length+reviewGap});
+  run.limit++;
  }
 }
 function showLearnFeedback(result){
@@ -246,8 +261,13 @@ function showLearnFeedback(result){
  const override=!ok && format==="Written";
  $("#answer").innerHTML="";
  $("#response").innerHTML='<div class="feedback '+(ok?'right':'wrong')+'">'+feedbackHeading(ok)+'<p>'+(ok?'':'Correct answer: ')+esc(deck().cards[idx].term)+'</p>'+
+  (ok && format==="Written"?(result.unsure?'<p>Written review queued.</p>':'<button id="unsure" title="Practice this written question again">Unsure · practice again</button>'):'')+
   (override?'<p>Your answer: '+esc(answer)+'</p><button id="override-grade">Mark my answer correct</button>':'')+
   '</div><button class="primary" id="next" aria-keyshortcuts="Space ArrowRight">'+(run.results.length===run.limit?'View results':'Next question')+'</button> <small class="muted">Space or →</small>';
+ if(ok && format==="Written" && !result.unsure)$("#unsure").onclick=()=>{
+  markUnsure(result);
+  showLearnFeedback(result);
+ };
  if(override)$("#override-grade").onclick=()=>{
   markWrittenCorrect(result);
   const retry=run.reviews.indexOf(result.followUp);
@@ -255,11 +275,15 @@ function showLearnFeedback(result){
   showLearnFeedback(result);
  };
  $("#next").onclick=next;$("#next").focus();
- if(ok)celebrate($("#response .feedback"));
+ if(ok && !result.unsure)celebrate($("#response .feedback"));
 }
 function finish(r=run, refresh=false){
  const correct=r.results.filter(x=>x.ok).length;
- $("#app").innerHTML='<section class="session"><div class="eyebrow">'+r.mode+' results</div><h1>'+correct+' of '+r.results.length+' correct</h1><p class="muted">'+(r.results.length?'Your mastery has been updated. Missed cards receive more practice in future sessions.':'No questions answered.')+'</p>'+r.results.map((x,i)=>{const c=deck().cards[x.idx];return '<div class="feedback '+(x.ok?'right':'wrong')+'">'+feedbackHeading(x.ok)+' · '+esc(c.term)+'<p>'+esc(c.def)+'</p><small>'+x.format+' · Your answer: '+esc(x.answer)+'</small>'+(r.mode==="Test" && !x.ok && x.format==="Written"?'<p><button data-override="'+i+'">Mark my answer correct</button></p>':'')+'</div>';}).join("")+'<button class="primary" id="back">Back to study set</button></section>';run=null;$("#back").onclick=home;if(!refresh)window.scrollTo(0,0);
+ $("#app").innerHTML='<section class="session"><div class="eyebrow">'+r.mode+' results</div><h1>'+correct+' of '+r.results.length+' correct</h1><p class="muted">'+(r.results.length?'Your mastery has been updated. Missed cards receive more practice in future sessions.':'No questions answered.')+'</p>'+r.results.map((x,i)=>{const c=deck().cards[x.idx];return '<div class="feedback '+(x.ok?'right':'wrong')+'">'+feedbackHeading(x.ok)+' · '+esc(c.term)+'<p>'+esc(c.def)+'</p><small>'+x.format+' · Your answer: '+esc(x.answer)+'</small>'+(x.unsure?'<p>Marked unsure</p>':r.mode==="Test" && x.ok && x.format==="Written"?'<p><button data-unsure="'+i+'">Unsure · mark for practice</button></p>':'')+(r.mode==="Test" && !x.ok && x.format==="Written"?'<p><button data-override="'+i+'">Mark my answer correct</button></p>':'')+'</div>';}).join("")+'<button class="primary" id="back">Back to study set</button></section>';run=null;$("#back").onclick=home;if(!refresh)window.scrollTo(0,0);
+ document.querySelectorAll("[data-unsure]").forEach(button=>button.onclick=()=>{
+  markUnsure(r.results[Number(button.dataset.unsure)]);
+  finish(r,true);
+ });
  document.querySelectorAll("[data-override]").forEach(button=>button.onclick=()=>{
   markWrittenCorrect(r.results[Number(button.dataset.override)]);
   finish(r,true);
