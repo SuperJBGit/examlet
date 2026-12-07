@@ -63,7 +63,7 @@ function library(){
  run=null;
  const sets=sortedSets(), total=sets.reduce((sum,set)=>sum+set.cards.length,0);
  const featured=deck(), fresh=sets.length===1 && featured?.id===publicSet.id && !featured.cards.some(c=>c.attempts);
- $("#app").innerHTML='<section id="library-home"><div class="library-banner"><div class="library-intro"><h1>Your study library</h1><p>'+sets.length+' study '+(sets.length===1?'set':'sets')+' · '+total+' cards</p><div class="actions">'+(featured?'<button class="primary" id="resume-set">'+(fresh?'Try 3 arcade cards':'Open last set')+'</button>':'')+'<button id="library-create">Create a set</button></div></div><div class="folio" aria-hidden="true"><i></i><i></i><i><b>✦</b></i></div></div><div class="library-heading"><h2>Study sets</h2><div class="library-filters"><input id="set-search" type="search" aria-label="Find a study set" placeholder="Find a set…"><button id="star-filter" aria-pressed="false">☆ Starred</button></div></div><div class="shelf" id="shelf"></div></section>';
+ $("#app").innerHTML='<section id="library-home"><div class="library-banner"><div class="library-intro"><h1>Your study library</h1><p>'+sets.length+' study '+(sets.length===1?'set':'sets')+' · '+total+' cards</p><div class="actions">'+(featured?'<button class="primary" id="resume-set">'+(fresh?'Try 3 arcade cards':'Open last set')+'</button>':'')+'<button id="library-create">Create a set</button></div></div><div class="folio" aria-hidden="true"><i></i><i></i><i><b>✦</b></i></div></div><div class="library-heading"><h2>My sets</h2><div class="library-filters"><input id="set-search" type="search" aria-label="Find a study set" placeholder="Find a set…"><button id="star-filter" aria-pressed="false">☆ Starred</button></div></div><div class="shelf" id="shelf"></div></section>';
  const shelf=$("#shelf");
  function showSets(){
   const query=normalize($("#set-search").value);
@@ -72,8 +72,9 @@ function library(){
   shelf.innerHTML=visible.map(set=>{
    const mastered=set.cards.filter(c=>c.level===3).length;
    const tint=Array.from(set.id).reduce((n,c)=>n+c.charCodeAt(0),0)%4;
-   return '<article class="shelf-card tint-'+tint+'"><div class="shelf-top"><span class="book-icon" aria-hidden="true">▤</span><button class="shelf-star" data-star="'+esc(set.id)+'" aria-label="'+(set.starred?'Unstar ':'Star ')+esc(set.title)+'" aria-pressed="'+!!set.starred+'">'+(set.starred?'★':'☆')+'</button></div><a data-open="'+esc(set.id)+'" href="'+setPath(set.id)+'">'+esc(set.title)+'</a><p>'+set.cards.length+' cards</p><div class="shelf-meter"><i style="width:'+100*mastered/set.cards.length+'%"></i></div><small>'+mastered+' mastered</small></article>';
+   return '<article class="shelf-card tint-'+tint+'"><div class="shelf-top"><span class="book-icon" aria-hidden="true">▤</span><button class="shelf-star" data-star="'+esc(set.id)+'" aria-label="'+(set.starred?'Unstar ':'Star ')+esc(set.title)+'" aria-pressed="'+!!set.starred+'">'+(set.starred?'★':'☆')+'</button></div><a data-open="'+esc(set.id)+'" href="'+setPath(set.id)+'">'+esc(set.title)+'</a><p>'+set.cards.length+' cards</p><div class="shelf-meter"><i style="width:'+100*mastered/set.cards.length+'%"></i></div><div class="shelf-footer"><small>'+mastered+' mastered</small><button type="button" data-remove="'+esc(set.id)+'" aria-label="Remove '+esc(set.title)+' from My sets">Remove</button></div></article>';
   }).join("") || '<p class="muted">'+(!db.sets.length?'Create your first set to start studying.':starred?'No starred sets match. Star a set in your library to find it here.':'No sets match your search.')+'</p>';
+  shelf.querySelectorAll("[data-remove]").forEach(button=>button.onclick=()=>confirmDeletion(button.dataset.remove,library));
   shelf.querySelectorAll("[data-star]").forEach(button=>button.onclick=()=>{
    const set=db.sets.find(s=>s.id===button.dataset.star);toggleStar(set);showSets();
    const replacement=[...shelf.querySelectorAll("[data-star]")].find(b=>b.dataset.star===set.id);
@@ -142,12 +143,12 @@ function home(){
  bindSetLinks($("#picker-items"));
  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>configure(b.dataset.mode));
 }
-function confirmDeletion(id){
+function confirmDeletion(id,onCancel=home){
  const set=db.sets.find(item=>item.id===id);
  if(!set){home();return;}
  const attempts=set.cards.reduce((sum,card)=>sum+(card.attempts||0),0);
  $("#app").innerHTML='<section class="session" id="delete-page"><h1>Are you sure?</h1><p>Delete <strong>'+esc(set.title)+'</strong> and its study progress?</p><p>'+set.cards.length+' cards · '+attempts+' recorded answers</p><p>Sync will also remove this set from your connected devices. This cannot be undone in Examlet.</p><div class="actions"><button id="keep-set">Keep set</button><button class="danger" id="confirm-delete">Delete set</button></div></section>';
- $("#keep-set").onclick=home;
+ $("#keep-set").onclick=onCancel;
  $("#keep-set").focus();
  $("#confirm-delete").onclick=()=>{
   db.deletedIds=[...new Set([...(db.deletedIds||[]),id])];
