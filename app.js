@@ -2,28 +2,52 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const normalize = s => s.normalize("NFKC").toLowerCase().trim().replace(/[.,!?]+$/,"").replace(/\s+/g," ");
 const starter = [
- ["Stakeholder","A person or group affected by a design decision.","framing"],
- ["Requirement","A statement of what a design must accomplish.","framing"],
- ["Constraint","A limit that a design must satisfy to be acceptable.","framing"],
- ["Objective","A desired attribute used to compare acceptable designs.","framing"],
- ["Divergence","The process of generating a wide range of possible solutions.","ideation"],
- ["Convergence","The process of narrowing a range of solutions using evidence and criteria.","ideation"],
- ["Morphological chart","A table that combines alternative means of achieving individual functions.","ideation"],
- ["Decision matrix","A table that compares candidate designs against a set of criteria.","ideation"],
- ["Prototype","A model built to explore or evaluate aspects of a design.","evaluation"],
- ["Verification","Checking whether a design meets its specified requirements.","evaluation"],
- ["Validation","Checking whether a design meets stakeholder needs in its intended context.","evaluation"],
- ["Benchmark","A reference used to compare the performance of a design.","evaluation"]
+ ["Speedrun","A playthrough aimed at finishing a game as quickly as possible.","play"],
+ ["Combo","A sequence of moves linked together for a bonus or extra damage.","play"],
+ ["Respawn","To reappear in the game world after losing a life.","play"],
+ ["Checkpoint","A saved point in a level where play can resume after a mistake.","level"],
+ ["Boss","A particularly challenging opponent that often guards the end of a stage.","level"],
+ ["Easter egg","A hidden joke, message or surprise deliberately placed by the developers.","level"],
+ ["Power-up","An item that grants an ability or temporarily boosts a character.","items"],
+ ["Extra life","A reward that adds another attempt before the game is over.","items"],
+ ["Leaderboard","A ranking that lets players compare their best scores or times.","score"],
+ ["High score","The best point total recorded for a game or a player.","score"],
+ ["Hitbox","The region the game checks to decide whether an attack connects.","mechanics"],
+ ["Cooldown","The waiting period before a move or item can be used again.","mechanics"]
 ];
-const initial = {selected:"engineering",sets:[{id:"engineering",title:"Engineering design",cards:starter.map(([term,def,group])=>({term,def,group,level:0,attempts:0}))}]};
+const publicSet={id:"arcade-v1",title:"Arcade vocabulary",cards:starter.map(([term,def,group])=>({term,def,group,level:0,attempts:0}))};
 let db;
-try { db=JSON.parse(localStorage.getItem("recall-studio-v1")) || initial; } catch { db=initial; }
+try { db=JSON.parse(localStorage.getItem("recall-studio-v1")); } catch {}
+if(!db)db={selected:publicSet.id,sets:[publicSet]};
+else if(!db.sets.some(s=>s.id===publicSet.id) && !(db.deletedIds||[]).includes(publicSet.id)){
+ db.sets.push(publicSet);
+ if(db.selected==="engineering" && !db.sets.find(s=>s.id==="engineering")?.cards.some(c=>c.attempts))db.selected=publicSet.id;
+ try{localStorage.setItem("recall-studio-v1",JSON.stringify(db));}catch{}
+}
 const labels=["Unseen","Needs practice","Learning","Mastered"];
 const formats=["Multiple choice","Written","Flashcard"];
 let mode, run;
 const save=()=>{try{localStorage.setItem("recall-studio-v1",JSON.stringify(db));}catch{$("#notice").textContent="Browser storage is unavailable. Progress will last for this visit."; }};
 const deck=()=>db.sets.find(s=>s.id===db.selected) || db.sets[0];
 const shuffle = a => { const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b; };
+function starControl(kind,index,item){
+ return '<button type="button" class="star-toggle" data-kind="'+kind+'" data-index="'+index+'" aria-pressed="'+Boolean(item.starred)+'">'+(item.starred?'★':'☆')+' '+(kind==='set'?'Set':'Card')+'</button>';
+}
+function bindStars(){
+ document.querySelectorAll(".star-toggle").forEach(button=>button.onclick=()=>{
+  const isSet=button.dataset.kind==="set";
+  const item=isSet?deck():deck().cards[Number(button.dataset.index)];
+  item.starred=!item.starred;
+  item.starredAt=Math.max(Date.now(),(item.starredAt||0)+1);
+  button.setAttribute("aria-pressed",String(item.starred));
+  button.textContent=(item.starred?"★ ":"☆ ")+(isSet?"Set":"Card");
+  save();scheduleSync();
+  if(isSet && $("#picker"))$("#picker").innerHTML=setOptions(deck());
+ });
+}
+function setOptions(current){
+ return [...db.sets].sort((a,b)=>Number(!!b.starred)-Number(!!a.starred)).map(s=>'<option value="'+esc(s.id)+'" '+(s.id===current.id?'selected':'')+'>'+(s.starred?'★ ':'')+esc(s.title)+'</option>').join("");
+}
 function home(){
  run=null;
  const d=deck();
@@ -33,16 +57,27 @@ function home(){
   return;
  }
  const counts=labels.map((_,i)=>d.cards.filter(c=>c.level===i).length);
- $("#app").innerHTML='<div class="tools"><span class="eyebrow">My study sets</span><select aria-label="Select study set" id="picker">'+db.sets.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===d.id?'selected':'')+'>'+esc(s.title)+'</option>').join("")+'</select></div><section class="hero"><div class="copy"><div class="eyebrow">Study set</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><div class="meter"><i style="width:'+(100*counts[3]/d.cards.length)+'%"></i></div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div>'+d.cards.map(c=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><small>'+labels[c.level]+'</small></div>').join("")+'</section>';
- const firstVisit=db.sets.length===1 && d.id==="engineering" && !d.cards.some(card=>card.attempts);
+ $("#app").innerHTML='<div class="tools"><span class="eyebrow">My study sets</span><select aria-label="Select study set" id="picker">'+setOptions(d)+'</select></div><section class="hero"><div class="copy"><div class="row hero-label"><div class="eyebrow">Study set</div>'+starControl("set",0,d)+'</div><h1>'+esc(d.title)+'</h1><p>'+d.cards.length+' cards · Adaptive practice</p></div><div class="art" aria-hidden="true"><i class="paper"></i><i class="paper second"></i><i class="paper front"><i class="star"></i></i></div></section><div class="layout"><section><h2>Study modes</h2><div class="modes">'+["Learn","Test"].map((m,i)=>'<button class="mode" data-mode="'+m+'"><span aria-hidden="true" class="icon '+(i?'lime':'')+'">'+(i?'☑':'▤')+'</span><h3>'+m+'</h3><p>'+(i?'Check your recall and review your results.':'Study every card or focus on the ones you missed.')+'</p></button>').join("")+'</div></section><aside class="panel"><h2>Your mastery</h2><div class="meter"><i style="width:'+(100*counts[3]/d.cards.length)+'%"></i></div>'+labels.map((l,i)=>'<div class="stat"><span><i class="dot s'+i+'"></i>'+l+'</span><b>'+counts[i]+'</b></div>').reverse().join("")+'</aside></div><section class="cards"><div class="row"><h2>Cards in this set</h2><button id="delete-set">Delete set</button></div><label class="card-search">Find a card<input type="search" id="card-search" placeholder="Search terms and definitions"></label><p id="search-status" role="status"></p>'+d.cards.map((c,i)=>'<div class="card"><strong>'+esc(c.term)+'</strong><span>'+esc(c.def)+'</span><div class="card-meta"><small>'+labels[c.level]+'</small>'+starControl("card",i,c)+'</div></div>').join("")+'</section>';
+ bindStars();
+ const firstVisit=d.id===publicSet.id && !db.sets.some(s=>s.id!==publicSet.id && s.id!=="engineering") && !d.cards.some(card=>card.attempts);
  if(firstVisit){
   $(".hero .eyebrow").textContent="Welcome to Examlet";
   $(".hero h1").textContent="Try your first study round";
-  $(".hero p").textContent="Explore three engineering design cards, or start with your own material.";
+  $(".hero p").textContent="Explore three arcade vocabulary cards, or start with your own material.";
   $(".hero .copy").insertAdjacentHTML("beforeend",'<div class="actions hero-actions"><button id="try-round" class="primary">Try 3 cards</button><button id="first-create">Create my set</button></div>');
   $("#try-round").onclick=()=>{mode="Learn";startRound(prioritize(deck().cards.map((_,i)=>i)).slice(0,3),preferences.Learn,3);};
   $("#first-create").onclick=()=>$("#new").click();
  }
+ $("#card-search").oninput=e=>{
+  const query=normalize(e.target.value);
+  let matches=0;
+  document.querySelectorAll(".cards .card").forEach((row,i)=>{
+   const card=d.cards[i];
+   row.hidden=query!=="" && !normalize(card.term+" "+card.def).includes(query);
+   if(!row.hidden)matches++;
+  });
+  $("#search-status").textContent=query?matches+" of "+d.cards.length+" cards":"";
+ };
  $("#delete-set").onclick=()=>confirmDeletion(d.id);
  $("#picker").onchange=e=>{db.selected=e.target.value;save();home();};
  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>configure(b.dataset.mode));
@@ -78,17 +113,22 @@ try {
  const stored = JSON.parse(localStorage.getItem("recall-learn-formats"));
  if(Array.isArray(stored)) preferences.Learn = formats.filter(f=>f==="Multiple choice" || stored.includes(f));
 } catch {}
-function learnPool(){
- return deck().cards.flatMap((card,i)=>!$("#weak-only").checked || card.level===1 ? [i] : []);
+function sessionPool(){
+ return deck().cards.flatMap((card,i)=>(!$("#starred-only").checked || card.starred) && (mode!=="Learn" || !$("#weak-only").checked || card.level===1) ? [i] : []);
 }
 function updateScope(){
- const count=learnPool().length;
+ const count=sessionPool().length;
+ if(mode==="Test"){
+  $("#count").max=Math.max(1,count);
+  $("#count").value=Math.min(Number($("#count").value)||1,Math.max(1,count));
+ }
  $("#scope-summary").textContent=count
-  ? count+" "+(count===1?"card":"cards")+" in this round. Start with multiple choice. Enable Written for a delayed recall check."
-  : "No cards marked Needs practice. Turn off Only weak cards to study the full set.";
+  ? count+" "+(count===1?"card":"cards")+" available."+(mode==="Learn"?" Start with multiple choice. Enable Written for a delayed recall check.":"")
+  : "No cards match. Change the filters or star a card in your set.";
  $("#start-session").disabled=!count;
 }
 $("#weak-only").onchange=updateScope;
+$("#starred-only").onchange=updateScope;
 function configure(m){
  mode=m;
  const learn=m==="Learn";
@@ -99,12 +139,13 @@ function configure(m){
  $("#count").max=deck().cards.length;
  $("#count").value=Math.min(10,deck().cards.length);
  $("#weak-only").checked=false;
+ $("#starred-only").checked=false;
  for(const input of formatInputs){
   input.checked=preferences[m].includes(input.value);
   input.disabled=learn && input.value==="Multiple choice";
  }
  $("#start-session").disabled=false;
- if(learn)updateScope();
+ updateScope();
  $("#settings").showModal();
 }
 function prioritize(pool){
@@ -137,7 +178,7 @@ $("#setup").onsubmit=e=>{
  const selected=formatInputs.filter(input=>input.checked).map(input=>input.value);
  if(!selected.length){alert("Choose at least one question format.");return;}
  const learn=mode==="Learn";
- const pool=learn?learnPool():deck().cards.map((_,i)=>i);
+ const pool=sessionPool();
  if(!pool.length){updateScope();return;}
  preferences[mode]=selected;
  if(learn)try{localStorage.setItem("recall-learn-formats",JSON.stringify(selected));}catch{}
@@ -168,7 +209,8 @@ function renderQuestion(){
   '<label class="question-type">Question type <select id="current-format">'+formats.map(f=>'<option'+(f===run.format?' selected':'')+'>'+f+'</option>').join("")+'</select></label>':
   '<p class="muted">'+run.format+'</p>';
  const c=deck().cards[run.idx];
- $("#app").innerHTML='<section class="session"><div class="row"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span><button id="exit">Exit</button></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div>'+formatControl+'<h1 id="question-prompt" tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
+ $("#app").innerHTML='<section class="session"><div class="row"><span class="eyebrow">'+run.mode+' · '+(n+1)+' of '+run.limit+'</span><div class="session-tools">'+starControl("set",0,deck())+starControl("card",run.idx,c)+'<button id="exit">Exit</button></div></div><div class="meter"><i style="width:'+100*n/run.limit+'%"></i></div>'+formatControl+'<h1 id="question-prompt" tabindex="-1">'+esc(c.def)+'</h1><div id="answer"></div><div id="response" aria-live="polite"></div></section>';
+ bindStars();
  if(run.mode==="Learn")$("#current-format").onchange=e=>{run.format=e.target.value;renderQuestion();};
  $("#exit").onclick=()=>{if(confirm("End this session and view your results?"))finish();};
  const box=$("#answer");

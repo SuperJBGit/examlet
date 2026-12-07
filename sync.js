@@ -7,6 +7,12 @@ function recordAttempt(card) {
  card.attempts++;
  card.reviewedAt = Date.now();
 }
+function mergeStar(item, remote){
+ const here=item.starredAt||0, there=remote.starredAt||0;
+ if(there>here || (there && there===here && !remote.starred)){
+  item.starred=Boolean(remote.starred);item.starredAt=there;
+ }
+}
 function mergeSets(local, incoming) {
  const sets = new Map(local.map(set=>[set.id, structuredClone(set)]));
  for(const other of incoming){
@@ -14,10 +20,12 @@ function mergeSets(local, incoming) {
      other.cards.some(c=>typeof c.term!=="string" || typeof c.def!=="string" || !Number.isInteger(c.level) || c.level<0 || c.level>3))throw Error("The remote study data is invalid.");
   const set = sets.get(other.id);
   if(!set){sets.set(other.id,structuredClone(other));continue;}
+  mergeStar(set,other);
   const cards = new Map(set.cards.map(c=>[c.term,c]));
   for(const remote of other.cards){
    const card=cards.get(remote.term);
    if(!card){set.cards.push(structuredClone(remote));continue;}
+   mergeStar(card,remote);
    const localStamp=card.reviewedAt||0, remoteStamp=remote.reviewedAt||0;
    if(remoteStamp>localStamp || (remoteStamp===localStamp && remote.attempts>card.attempts))card.level=remote.level;
    card.reviewedAt=Math.max(localStamp,remoteStamp);
