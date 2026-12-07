@@ -5,7 +5,7 @@ function recordAttempt(card) {
  card.byDevice ??= {};
  card.byDevice[deviceId] = (card.byDevice[deviceId] || 0) + 1;
  card.attempts++;
- card.reviewedAt = Date.now();
+ card.reviewedAt = Math.max(Date.now(),(card.reviewedAt||0)+1);
 }
 function mergeStar(item, remote){
  const here=item.starredAt||0, there=remote.starredAt||0;
@@ -17,7 +17,7 @@ function mergeSets(local, incoming) {
  const sets = new Map(local.map(set=>[set.id, structuredClone(set)]));
  for(const other of incoming){
   if(!Array.isArray(other.cards) || !other.cards.length || typeof other.title!=="string" || typeof other.id!=="string" ||
-     other.cards.some(c=>typeof c.term!=="string" || typeof c.def!=="string" || !Number.isInteger(c.level) || c.level<0 || c.level>3))throw Error("The remote study data is invalid.");
+     other.cards.some(c=>typeof c.term!=="string" || typeof c.def!=="string" || !Number.isInteger(c.level) || c.level<0 || c.level>3 || (c.missStreak!==undefined && ![0,1,2].includes(c.missStreak))))throw Error("The remote study data is invalid.");
   const set = sets.get(other.id);
   if(!set){sets.set(other.id,structuredClone(other));continue;}
   mergeStar(set,other);
@@ -29,6 +29,7 @@ function mergeSets(local, incoming) {
    const localStamp=card.reviewedAt||0, remoteStamp=remote.reviewedAt||0;
    if(remoteStamp>localStamp || (remoteStamp===localStamp && remote.attempts>card.attempts)){
     card.level=remote.level;card.flashcardCredit=remote.flashcardCredit===true;
+    card.missStreak=remote.missStreak||0;
    }
    card.reviewedAt=Math.max(localStamp,remoteStamp);
    card.legacyAttempts=Math.max(card.legacyAttempts??card.attempts??0,remote.legacyAttempts??remote.attempts??0);

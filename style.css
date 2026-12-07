@@ -158,3 +158,6 @@ input[type=checkbox]{width:17px;height:17px;flex:none;accent-color:#7751ba;verti
 #dispatch-settings label{margin:12px 0 4px}
 #dispatch-settings select{width:100%;padding:8px;border:1px solid var(--rule);border-radius:7px;color:var(--ink);background:var(--sheet)}
 #dispatch-settings p{font-size:.85rem;margin-bottom:4px}
+.dot.s4,.mastery-bar .s4{background:#d65560}
+.card-meta [data-level="4"],#review-links button[data-repeat]{color:#962d3c;background:#ffebed;border-color:#d89a9f}
+[data-theme=dark] :is(.card-meta [data-level="4"],#review-links button[data-repeat]){color:#ffb5bf;background:#4b2933;border-color:#955764}

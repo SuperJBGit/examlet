@@ -43,11 +43,11 @@ function mountFlashcards(set) {
  const links = $("#review-links");
  const title = $("#review-title");
  const column = $(".study-column");
- const cardPriority = [1,0,2,3];
+ const cardPriority = [4,1,0,2,3];
  let candidates;
  function rankCards() {
   candidates = set.cards.map((card,index) => ({card,index})).sort((a,b) =>
-   cardPriority.indexOf(a.card.level) - cardPriority.indexOf(b.card.level) ||
+   cardPriority.indexOf(masteryTier(a.card)) - cardPriority.indexOf(masteryTier(b.card)) ||
    Number(!!b.card.starred) - Number(!!a.card.starred) ||
    (a.card.reviewedAt || 0) - (b.card.reviewedAt || 0) || a.index - b.index);
  }
@@ -66,6 +66,11 @@ function mountFlashcards(set) {
    const button = document.createElement("button");
    button.type = "button";
    button.dataset.index = index;
+   if(masteryTier(card)===4){
+    button.dataset.repeat = "true";
+    button.setAttribute("aria-label",card.term+" · Repeat errors");
+    button.title = "Repeat errors";
+   }
    button.setAttribute("aria-controls","flip-card");
    button.setAttribute("aria-pressed",String(index===state.index));
    button.textContent = card.term;
@@ -75,9 +80,9 @@ function mountFlashcards(set) {
     if (++skipped>=12) break;
     continue;
    }
-   levels.add(card.level);
+   levels.add(masteryTier(card));
   }
-  if (levels.size===1) title.textContent = ["Unseen cards","Needs practice","Continue learning","Review mastered cards"][[...levels][0]];
+  if (levels.size===1) title.textContent = ["Unseen cards","Needs practice","Continue learning","Review mastered cards","Repeat errors"][[...levels][0]];
   if (focusedIndex!=null) (links.querySelector('[data-index="'+focusedIndex+'"]') || links.firstElementChild)?.focus({preventScroll:true});
  }
  links.onclick = event => {
@@ -99,13 +104,14 @@ function mountFlashcards(set) {
   if (countFlashcards) {
    recordAttempt(card);
    card.level = known ? Math.max(2,card.level) : 1;
+   if(known)card.missStreak=0;
    card.flashcardCredit = known;
    save(); scheduleSync();
    $(".study-sidebar .panel").innerHTML = masterySummary(set);
    $("#set-mastery").textContent = setMasteryText(set);
    const badge = document.querySelectorAll(".card-meta small")[state.index];
-   badge.textContent = labels[card.level];
-   badge.dataset.level = card.level;
+   badge.textContent = labels[masteryTier(card)];
+   badge.dataset.level = masteryTier(card);
    rankCards();
    fitPicker();
   }
