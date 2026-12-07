@@ -153,4 +153,8 @@ input[type=checkbox]{width:17px;height:17px;flex:none;accent-color:#7751ba;verti
 .flash-controls .deck-nav button{display:grid;place-items:center;width:42px;min-height:42px;padding:0;border:0;background:transparent;color:var(--ink)}
 .deck-nav button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #flash-ratings:not([hidden]){display:flex}
-@media(max-width:480px){#flash-ratings:not([hidden]){flex:1 1 100%}#flash-ratings button{flex:1}}
+@media(max-width:480px){#flash-ratings:not([hidden]){flex:1 1 100%}#flash-ratings button{flex:1}}#dispatch-settings{border-block:1px solid var(--rule);padding:10px 0;margin:14px 0;color:var(--ink)}
+#dispatch-settings summary{cursor:pointer;font-weight:600;padding:4px 0}
+#dispatch-settings label{margin:12px 0 4px}
+#dispatch-settings select{width:100%;padding:8px;border:1px solid var(--rule);border-radius:7px;color:var(--ink);background:var(--sheet)}
+#dispatch-settings p{font-size:.85rem;margin-bottom:4px}

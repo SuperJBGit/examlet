@@ -230,9 +230,28 @@ $("#starred-only").onchange=()=>{
  if($("#starred-only").checked)$("#weak-only").checked=false;
  updateScope();
 };
+const dispatchKey="examlet-learn-dispatch";
+const dispatchPolicy={weights:[3,8,2,0.45],backlogInterval:3,writtenGap:8,retryGap:3};
+const dispatchFields={backlogInterval:$("#backlog-interval"),writtenGap:$("#written-spacing")};
+try{
+ const saved=JSON.parse(localStorage.getItem(dispatchKey));
+ for(const [key,field] of Object.entries(dispatchFields)){
+  if([...field.options].some(option=>Number(option.value)===saved?.[key]))dispatchPolicy[key]=saved[key];
+ }
+}catch{}
+function saveDispatchSettings(){
+ const settings={};
+ for(const [key,field] of Object.entries(dispatchFields)){
+  settings[key]=dispatchPolicy[key]=Number(field.value);
+ }
+ try{localStorage.setItem(dispatchKey,JSON.stringify(settings));}catch{}
+}
 function configure(m){
  mode=m;
  const learn=m==="Learn";
+ $("#dispatch-settings").hidden=!learn;
+ $("#dispatch-settings").open=false;
+ for(const [key,field] of Object.entries(dispatchFields))field.value=String(dispatchPolicy[key]);
  $("#modetitle").textContent=m+" session";
  $("#learn-scope").hidden=!learn;
  $("#count-label").style.display=learn?"none":"";
@@ -250,7 +269,7 @@ function configure(m){
  $("#settings").showModal();
 }
 function prioritize(pool){
- const weights=[3,8,2,0.45], cards=deck().cards;
+ const weights=dispatchPolicy.weights, cards=deck().cards;
  const weighted=pool.map(i=>({i,key:-Math.log(1-Math.random())/weights[cards[i].level]}))
   .sort((a,b)=>a.key-b.key).map(item=>item.i);
  if(mode!=="Learn")return weighted;
@@ -260,12 +279,10 @@ function prioritize(pool){
  const other=weighted.filter(i=>cards[i].level!==2);
  let nextLearning=0,nextOther=0;
  return weighted.map((_,slot)=>{
-  if(nextLearning<learning.length && (slot%3===0 || nextOther===other.length))return learning[nextLearning++];
+  if(nextLearning<learning.length && (slot%dispatchPolicy.backlogInterval===0 || nextOther===other.length))return learning[nextLearning++];
   return other[nextOther++];
  });
 }
-const writtenGap=8;
-const retryGap=3;
 function nextLearnQuestion(){
  const answered=run.results.length;
  const hasNew=run.firstIndex<run.order.length;
@@ -274,7 +291,7 @@ function nextLearnQuestion(){
  let best=-1;
  for(const [i,review] of run.reviews.entries()){
   // Keep enough questions in reserve to space the final written reviews.
-  if(hasNew && (review.after>answered || (review.stage==="recall" && remainingNew+run.reviews.length<=writtenGap+1)))continue;
+  if(hasNew && (review.after>answered || (review.stage==="recall" && remainingNew+run.reviews.length<=dispatchPolicy.writtenGap+1)))continue;
   const current=run.reviews[best];
   if(!current || (review.idx!==previous && current.idx===previous) ||
      ((review.idx===previous)===(current.idx===previous) && review.after<current.after))best=i;
@@ -294,7 +311,7 @@ function scheduleLearnReview(ok){
   stage="retry";
   run.retried.add(run.idx);
  }else{return;}
- run.reviews.push({idx:run.idx,format,stage,after:run.results.length+1+(stage==="recall"?writtenGap:retryGap)});
+ run.reviews.push({idx:run.idx,format,stage,after:run.results.length+1+(stage==="recall"?dispatchPolicy.writtenGap:dispatchPolicy.retryGap)});
  run.limit++;
 }
 $("#setup").onsubmit=e=>{
@@ -304,6 +321,7 @@ $("#setup").onsubmit=e=>{
  const learn=mode==="Learn";
  const pool=sessionPool();
  if(!pool.length){updateScope();return;}
+ if(learn)saveDispatchSettings();
  preferences[mode]=selected;
  if(learn)try{localStorage.setItem("recall-learn-formats",JSON.stringify(selected));}catch{}
  const order=prioritize(pool);
@@ -434,7 +452,7 @@ function markUnsure(result){
   save();scheduleSync();
  }
  if(run?.mode==="Learn"){
-  run.reviews.push({idx:result.idx,format:"Written",stage:"recall",after:run.results.length+writtenGap});
+  run.reviews.push({idx:result.idx,format:"Written",stage:"recall",after:run.results.length+dispatchPolicy.writtenGap});
   run.limit++;
  }
 }
