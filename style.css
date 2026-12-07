@@ -15,3 +15,4 @@
 @keyframes confetti-fall{0%{opacity:0;transform:translateY(-12px)}12%{opacity:1}78%{opacity:1}100%{opacity:0;transform:translate(var(--travel),100px) rotate(var(--spin))}}
 @media(prefers-reduced-motion:reduce){.confetti{display:none}}
 .question-type{display:flex;align-items:center;gap:10px;color:#565068;font-size:15px}.question-type select{font:inherit;color:#302942;background:#f7f5fd;border:1px solid #cfc7dd;border-radius:8px;padding:8px;min-height:44px}
+.choices button{display:flex;align-items:center;gap:12px}.choices kbd{display:grid;place-items:center;flex:none;width:1.8em;height:1.8em;border:1px solid #c8bfd8;border-radius:6px;background:white;color:#514465;font:600 .875rem/1 monospace}

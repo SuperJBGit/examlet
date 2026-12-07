@@ -161,10 +161,36 @@ function renderQuestion(){
  $(".session h1").focus();
  $("#exit").onclick=()=>{if(confirm("End this session and view your results?"))finish();};
  const box=$("#answer");
- if(run.format==="Multiple choice"){box.className="choices";choices(c).forEach(t=>{let b=document.createElement("button");b.textContent=t;b.onclick=()=>grade(normalize(t)===normalize(c.term),t);box.append(b);});}
+ if(run.format==="Multiple choice"){
+  box.className="choices";
+  choices(c).forEach((term,index)=>{
+   const button=document.createElement("button");
+   const key=String(index+1);
+   button.innerHTML='<kbd>'+key+'</kbd><span>'+esc(term)+'</span>';
+   button.setAttribute("aria-keyshortcuts",key);
+   button.onclick=()=>grade(normalize(term)===normalize(c.term),term);
+   box.append(button);
+  });
+ }
  if(run.format==="Written"){box.innerHTML='<form><label>Your term<input autocomplete="off" required maxlength="500"></label><button class="primary">Submit answer</button></form>';box.firstChild.onsubmit=e=>{e.preventDefault();const v=box.querySelector("input").value;if(v.trim())grade(normalize(v)===normalize(c.term),v);};}
  if(run.format==="Flashcard"){box.innerHTML='<p class="muted">Recall the term before revealing it.</p><button class="flip">Reveal term</button>';box.querySelector("button").onclick=()=>{box.innerHTML='<h2>'+esc(c.term)+'</h2><p>Did you recall the term?</p><div class="actions"><button id="miss">Still learning</button><button class="primary" id="know">Got it</button></div>';$("#miss").onclick=()=>grade(false,"Still learning");$("#know").onclick=()=>grade(true,"Got it");};}
 }
+function handleStudyKey(event){
+ if(!run || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)return;
+ if($("dialog[open]") || event.target.isContentEditable || event.target.closest("input,textarea,select"))return;
+ let action;
+ if(!run.graded && run.format==="Multiple choice" && /^[1-4]$/.test(event.key)){
+  action=document.querySelectorAll("#answer.choices button")[Number(event.key)-1];
+ }else if(run.graded && (event.key===" " || event.key==="ArrowRight")){
+  const focusedControl=event.target.closest("button,a");
+  if(event.key===" " && focusedControl && focusedControl.id!=="next")return;
+  action=$("#next");
+ }
+ if(!action)return;
+ event.preventDefault();
+ if(!event.repeat)action.click();
+}
+document.addEventListener("keydown",handleStudyKey);
 function feedbackHeading(ok){
  return '<strong><span aria-hidden="true">'+(ok?'✓':'×')+'</span> '+(ok?'Correct':'Incorrect')+'</strong>';
 }
@@ -191,7 +217,7 @@ function grade(ok,answer){
  if(run.mode==="Learn"){$("#current-format").disabled=true;scheduleLearnReview(ok);}
  run.results.push({idx:run.idx,format:run.format,ok,answer});save();scheduleSync();
  if(run.mode==="Test"){next();return;}
- $("#answer").innerHTML="";$("#response").innerHTML='<div class="feedback '+(ok?'right':'wrong')+'">'+feedbackHeading(ok)+'<p>'+(ok?'':'Correct answer: ')+esc(c.term)+'</p></div><button class="primary" id="next">'+(run.results.length===run.limit?'View results':'Next question')+'</button>';$("#next").onclick=next;$("#next").focus();
+ $("#answer").innerHTML="";$("#response").innerHTML='<div class="feedback '+(ok?'right':'wrong')+'">'+feedbackHeading(ok)+'<p>'+(ok?'':'Correct answer: ')+esc(c.term)+'</p></div><button class="primary" id="next" aria-keyshortcuts="Space ArrowRight">'+(run.results.length===run.limit?'View results':'Next question')+'</button> <small class="muted">Space or →</small>';$("#next").onclick=next;$("#next").focus();
  if(ok)celebrate($("#response .feedback"));
 }
 function finish(){
